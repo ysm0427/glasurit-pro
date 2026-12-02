@@ -1125,7 +1125,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
     const baseRate = isBaseMetallic ? 0.5 : 0.1; const pearlRate = isPearlMetallic ? 0.5 : 0.1; const finalTotal = (baseTotal * (1 + baseRate)) + (isThreeCoatMode ? (pearlTotal * (1 + pearlRate)) : 0);
     setTotalFinalWeight(formatWeight(finalTotal));
     
-    const checkMetallic = (list: any[]) => list.some(t => { const type = TONER_DB[t.code]?.type || ''; return type !== 'solid' && type !== 'binder' && type !== '' && type !== 'candy'; });
+    const checkMetallic = (list: any[]) => list.some(t => { const type = (TONER_DB[t.code] || TONER_DB[resolveCode(t.code)])?.type || ''; return type !== 'solid' && type !== 'binder' && type !== '' && type !== 'candy'; });
     setIsBaseMetallic(checkMetallic(toners)); setIsPearlMetallic(checkMetallic(pearlToners));
   }, [toners, pearlToners, isThreeCoatMode]);
 
@@ -1201,16 +1201,23 @@ const handleCreatePost = async (e: React.FormEvent) => {
       setSnapshots([]); setCatalogSearch(''); setOemSearch(''); setAttachedImages([]);
   };
 
+  const resolveCode = (rawVal: string): string => {
+    const val = rawVal.toUpperCase().trim();
+    if (!val) return val;
+    if (shortcuts[val]) return shortcuts[val];
+    if (TONER_DB[val]) return val;
+    const keys = Object.keys(TONER_DB);
+    const exact    = keys.find(k => k === val);
+    const stripped = keys.find(k => k.replace(/[-\/]/g,'') === val.replace(/[-\/]/g,''));
+    const starts   = keys.find(k => k.startsWith(val));
+    const includes = keys.find(k => k.includes(val));
+    return exact || stripped || starts || includes || val;
+  };
+
   const handleCodeChange = (id: string, newCode: string, isPearl = false) => {
-    const rawVal = newCode.toUpperCase().replace(/[^A-Z0-9/.\- ]/g, '');
-    let finalCode = rawVal;
-    if (!TONER_DB[finalCode]) {
-      if (TONER_DB[`90-${rawVal}`]) finalCode = `90-${rawVal}`;
-      else if (TONER_DB[`98-${rawVal}`]) finalCode = `98-${rawVal}`;
-      else if (TONER_DB[`93-${rawVal}`]) finalCode = `93-${rawVal}`;
-    }
+    const val = newCode.toUpperCase().replace(/[^A-Z0-9/.\- ]/g, '');
     const setter = isPearl ? setPearlToners : setToners;
-    setter(prev => prev.map(toner => { if (toner.id === id) { if (TONER_DB[finalCode]) { setFocusTarget({ id: id, type: 'weight' }); } return { ...toner, code: finalCode }; } return toner; }));
+    setter(prev => prev.map(t => t.id === id ? { ...t, code: val } : t));
   };
 
   const handleWeightInputChange = (id: string, rawValue: string, isPearl = false) => {
@@ -1242,10 +1249,10 @@ const handleCreatePost = async (e: React.FormEvent) => {
   const toggleExpand = (id: string, isPearl: boolean) => { const setter = isPearl ? setPearlToners : setToners; setter(prev => prev.map(t => t.id === id ? { ...t, isExpanded: !t.isExpanded } : t)); };
 
   const generateShareText = () => {
-    let baseListText = toners.filter(t => t.code).map(t => "  - " + t.code + " (" + (TONER_DB[t.code]?.role || '미지정') + "): " + formatWeight(t.adjustedWeight) + "g").join('\n'); 
+    let baseListText = toners.filter(t => t.code).map(t => "  - " + t.code + " (" + ((TONER_DB[t.code] || TONER_DB[resolveCode(t.code)])?.role || '미지정') + "): " + formatWeight(t.adjustedWeight) + "g").join('\n'); 
     let resultText = "[조색 배합 지시서]\n================================\n📅 등록날짜: " + registrationDate + "\n🚗 차량번호: " + (vehicleNumber || '미지정') + "\n🚙 브랜드: " + (carModel || '미지정') + "\n🎨 컬러코드: " + (targetColorCode || '미지정') + "\n🛠️ 작업내용: " + (jobDescription || '미지정') + "\n📌 특이사항: " + (specialNotes || '없음') + "\n================================\n\n[▼ 베이스 코트]\n" + (baseListText || '  (데이터 없음)') + "\n--------------------------------\n▶ 베이스 총 중량(93-E3 포함): " + formatWeight(parseFloat(totalBaseWeight) * (isBaseMetallic ? 1.5 : 1.1)) + "g\n\n";
     if (isThreeCoatMode) {
-        let pearlListText = pearlToners.filter(t => t.code).map(t => "  - " + t.code + " (" + (TONER_DB[t.code]?.role || '미지정') + "): " + formatWeight(t.adjustedWeight) + "g").join('\n'); 
+        let pearlListText = pearlToners.filter(t => t.code).map(t => "  - " + t.code + " (" + ((TONER_DB[t.code] || TONER_DB[resolveCode(t.code)])?.role || '미지정') + "): " + formatWeight(t.adjustedWeight) + "g").join('\n'); 
         resultText += "[▼ 펄 코트]\n" + (pearlListText || '  (데이터 없음)') + "\n--------------------------------\n▶ 펄 코트 총 중량(93-E3 포함): " + formatWeight(parseFloat(totalPearlWeight) * (isPearlMetallic ? 1.5 : 1.1)) + "g\n\n";
     }
     if (isCandyCoatMode) { resultText += `[▼ 캔디 코트]\n  - ${candyCode || '첨가제'}: ${candyAdditive}g\n  - 클리어(7500): ${candyClear}g\n  - 경화제(7205): ${candyHardener}g\n  - 신너: ${candyThinner}g\n\n`; }
@@ -1725,7 +1732,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
             <div className="space-y-2">
               <div className="text-xs font-black text-slate-400 flex justify-between border-b pb-1"><span>▼ 베이스 원색 리스트 (Ground Coat)</span></div>
               {toners.map((toner) => {
-                const info = TONER_DB[toner.code] || { role: '', type: 'solid', face: '#e2e8f0', flop: '#e2e8f0', desc: '' };
+                const resolvedTonerCode = TONER_DB[toner.code] ? toner.code : resolveCode(toner.code); const info = TONER_DB[resolvedTonerCode] || { role: '', type: 'solid', face: '#e2e8f0', flop: '#e2e8f0', desc: '' };
                 const isEffect = info.type !== 'solid' && info.type !== 'binder' && info.type !== 'candy';
                 return (
                   <div key={toner.id} className="flex flex-col bg-slate-50 hover:bg-blue-50/50 p-2.5 rounded-xl border border-slate-200 shadow-sm transition-colors">
@@ -2008,7 +2015,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               <div className="pt-4 mt-4 border-t border-purple-200 space-y-2 pb-8">
                 <div className="text-xs font-black text-purple-700 flex justify-between border-b pb-1"><span>▼ 펄 코트 (Mid Coat)</span></div>
                 {pearlToners.map((toner) => {
-                  const info = TONER_DB[toner.code] || { role: '', type: 'solid', face: '#e2e8f0', flop: '#e2e8f0', desc: '' };
+                  const resolvedTonerCode = TONER_DB[toner.code] ? toner.code : resolveCode(toner.code); const info = TONER_DB[resolvedTonerCode] || { role: '', type: 'solid', face: '#e2e8f0', flop: '#e2e8f0', desc: '' };
                   const isEffect = info.type !== 'solid' && info.type !== 'binder' && info.type !== 'candy';
                   return (
                     <div key={toner.id} className="flex flex-col bg-purple-50 p-2.5 rounded-xl border border-purple-200 shadow-sm transition-colors hover:bg-purple-100/50">
