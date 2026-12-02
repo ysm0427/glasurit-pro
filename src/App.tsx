@@ -940,9 +940,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
   
   const sortedCatalog = [...catalogData].filter(item => {
     const code = item.code;
-    if (activeTab === 'CANDY') return code.startsWith('90');
-    if (activeTab === 'PP') return code.startsWith('PP');
-    return !code.startsWith('90') && !code.startsWith('PP'); 
+    if (activeTab === 'CANDY') return item.type === 'candy';
+    if (activeTab === 'PP') return code.startsWith('93-') || code.startsWith('98-') || code.startsWith('11-') || item.type === 'pearl' || item.type === 'metallic';
+    return true;
   }).sort((a, b) => { 
       const aActive = activeCodes.includes(a.code); const bActive = activeCodes.includes(b.code); 
       if (aActive && !bActive) return -1; if (!aActive && bActive) return 1; return 0; 
@@ -1198,10 +1198,13 @@ const handleCreatePost = async (e: React.FormEvent) => {
   };
 
   const handleCodeChange = (id: string, newCode: string, isPearl = false) => {
-    const rawVal = newCode.toUpperCase(); const numOnly = rawVal.replace(/[^0-9]/g, ''); let finalCode = rawVal;
-    if (rawVal.startsWith('90') && numOnly.length >= 4) finalCode = numOnly.substring(0, 4); 
-    else if (['1051', '1500', '455', 'AXT700'].includes(numOnly) || rawVal === 'AXT700') finalCode = rawVal === 'AXT700' ? 'AXT700' : numOnly; 
-    else if (numOnly) finalCode = `WT ${numOnly}`; 
+    const rawVal = newCode.toUpperCase().replace(/[^A-Z0-9/.\- ]/g, '');
+    let finalCode = rawVal;
+    if (!TONER_DB[finalCode]) {
+      if (TONER_DB[`90-${rawVal}`]) finalCode = `90-${rawVal}`;
+      else if (TONER_DB[`98-${rawVal}`]) finalCode = `98-${rawVal}`;
+      else if (TONER_DB[`93-${rawVal}`]) finalCode = `93-${rawVal}`;
+    }
     const setter = isPearl ? setPearlToners : setToners;
     setter(prev => prev.map(toner => { if (toner.id === id) { if (TONER_DB[finalCode]) { setFocusTarget({ id: id, type: 'weight' }); } return { ...toner, code: finalCode }; } return toner; }));
   };
@@ -2145,7 +2148,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
       </div>
           <div className="flex flex-col h-full bg-slate-100">
             <div className="flex bg-slate-900 shrink-0 border-b border-slate-700">
-                    <button onClick={()=>{setActiveTab('WT'); setCatalogSearch('');}} className={`flex-1 py-3 text-sm font-black transition-colors ${activeTab === 'WT' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>💧 WT (액상)</button>
+                    <button onClick={()=>{setActiveTab('WT'); setCatalogSearch('');}} className={`flex-1 py-3 text-sm font-black transition-colors ${activeTab === 'WT' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>💧 90라인 / 전체</button>
                     <button onClick={()=>{setActiveTab('PP'); setCatalogSearch('');}} className={`flex-1 py-3 text-sm font-black transition-colors ${activeTab === 'PP' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-slate-200'}`}>🌬️ PP (분말)</button>
                     <button onClick={()=>{setActiveTab('CANDY'); setCatalogSearch('');}} className={`flex-1 py-3 text-sm font-black transition-colors ${activeTab === 'CANDY' ? 'bg-yellow-500 text-slate-900' : 'text-slate-400 hover:text-slate-200'}`}>🍬 CANDY</button>
                 </div>
