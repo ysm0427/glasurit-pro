@@ -39,7 +39,7 @@ const PATCH_HISTORY = [
     version: "V3.0",
     date: "2026.12.02",
     title: "3사 통합 플랫폼(Water-Q · Spies Hecker · Glasurit) & 공통 톡방 구축",
-    details: "노루페인트 워터큐(Water-Q) 신규 구축, 글라슈리트 최신 UI·관리자 승인 이식, 3사 브랜드별 테마(틸그린/레드/블루) 통일 및 원클릭 스위처·3사 공통 실시간 톡방 통합 완료"
+    details: "노루페인트 워터큐(Water-Q) 신규 구축, 글라슈리트 최신 UI·관리자 승인 이식, 3사 브랜드별 테마(틸그린/레드/블루) 통일 및 원클릭 스위처·1회 승인 프리패스·3사 공통 실시간 톡방·작업자·시편 게시판 통합 동기화 완료"
   },
   {
     version: "V2.9-01",
@@ -129,7 +129,7 @@ const PATCH_HISTORY = [
 
 // 🔄 배열의 첫 번째(최신) 항목을 읽어와 상단 배지에 자동 반영
 
-const LAST_PATCH_DATE = "2026.12.02 (V3.0 3사 통합 UI · 원클릭 이동 · 공통 실시간 톡방 패치)";
+const LAST_PATCH_DATE = "2026.12.02 (V3.0 3사 통합 UI · 1회 승인 · 톡방/작업자/시편 동기화)";
 
 const GUIDE_IMAGES: Record<string, any[]> = {
   theory: [
@@ -742,7 +742,7 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
   }, [isAuthorized, authForm.role, authForm.name]);
 // 📋 현장 공유 게시판 실시간 동기화 (타입 에러 방어 코드 적용)
   useEffect(() => {
-    const q = collection(db, "glasurit_community_posts");
+    const q = collection(db, "community_posts");
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const posts = snapshot.docs.map(docItem => ({ id: docItem.id, ...docItem.data() })).sort((a: any, b: any) => Number(b.createdAt || b.timestamp || 0) - Number(a.createdAt || a.timestamp || 0));
       setBoardPosts(posts as any);
@@ -810,7 +810,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
     const authorLocation = (typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점';
     const colorCodeVal = '일반';
 
-    await addDoc(collection(db, "glasurit_community_posts"), {
+    await addDoc(collection(db, "community_posts"), {
       author: `${authorLocation} ${authorName}`,
       title: newPostTitle.trim(),
       content: newPostContent.trim(),
@@ -1411,7 +1411,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               createdAt: Date.now()
           };
 
-          await addDoc(collection(db, "glasurit_community_posts"), newPost);
+          await addDoc(collection(db, "community_posts"), newPost);
           setAttachedImages([]); 
           alert("🎉 시편 데이터가 등록되었습니다! (본인 및 관리자만 삭제 가능)");
       } catch (err) {
@@ -1452,7 +1452,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
       }
 
       try {
-          await deleteDoc(doc(db, "glasurit_community_posts", String(id)));
+          await deleteDoc(doc(db, "community_posts", String(id)));
           setBoardPosts(prev => prev.filter((post: any) => String(post.id) !== String(id)));
           if (viewingPost && String(viewingPost.id) === String(id)) {
               setViewingPost(null);
