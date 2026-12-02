@@ -427,20 +427,31 @@ export default function App() {
       <header className="bg-slate-900 flex flex-col md:flex-row justify-between items-center p-3 border-b border-slate-800 shadow-md shrink-0 gap-3 z-40">
         <div className="flex flex-col sm:flex-row items-center justify-between w-full md:w-auto gap-3">
             <div className="flex items-center bg-slate-800 p-1.5 rounded-xl border border-slate-700 shadow-inner w-full sm:w-auto justify-center">
-                {/* 🔴 스피스헥커로 완벽하게 초기화면 점프 (window.replace 활용으로 세션 꼬임 방지) */}
+                {/* 💧 워터큐로 이동 */}
+                <button 
+                    onClick={() => { 
+                        window.location.replace("https://waterq-pro.vercel.app"); 
+                    }} 
+                    className="flex items-center gap-1.5 px-3 py-2 text-slate-300 hover:text-teal-300 transition-all group cursor-pointer"
+                    title="노루페인트 워터큐로 이동"
+                >
+                    <span className="text-base group-hover:scale-110 transition-transform origin-center">💧</span>
+                    <span className="font-bold text-xs tracking-wide">Water-Q</span>
+                </button>
+                {/* 🔴 스피스헥커로 이동 */}
                 <button 
                     onClick={() => { 
                         window.location.replace("https://hitec-app.vercel.app"); 
                     }} 
-                    className="flex items-center gap-2 px-4 py-2 text-slate-400 hover:text-white transition-all group cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-2 text-slate-300 hover:text-blue-300 transition-all group cursor-pointer"
                     title="스피스헥커 하이텍으로 이동"
                 >
-                    <span className="text-xl group-hover:scale-110 transition-transform origin-center">🔴</span>
-                    <span className="font-bold text-xs tracking-wide">SPIES HECKER</span>
+                    <span className="text-base group-hover:scale-110 transition-transform origin-center">🦅</span>
+                    <span className="font-bold text-xs tracking-wide">Spies Hecker</span>
                 </button>
                 {/* 현재 활성화된 글라슈리트 탭 */}
-                <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-200 cursor-default">
-                    <span className="text-blue-600 font-black italic text-sm tracking-tighter">🦜 Glasurit</span>
+                <div className="flex items-center gap-1.5 bg-white px-3.5 py-2 rounded-lg shadow-sm border border-slate-200 cursor-default">
+                    <span className="text-emerald-600 font-black text-xs tracking-tight">🦜 Glasurit (현재 활성)</span>
                 </div>
             </div>
             <span className="bg-slate-800 text-slate-400 text-[10px] px-2.5 py-1 rounded-full border border-slate-700 hidden md:inline-block shrink-0">Last Patch: 2026.10.15</span>
