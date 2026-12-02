@@ -1217,7 +1217,21 @@ const handleCreatePost = async (e: React.FormEvent) => {
   const handleCodeChange = (id: string, newCode: string, isPearl = false) => {
     const val = newCode.toUpperCase().replace(/[^A-Z0-9/.\- ]/g, '');
     const setter = isPearl ? setPearlToners : setToners;
-    setter(prev => prev.map(t => t.id === id ? { ...t, code: val } : t));
+    let finalCode = val;
+    const isLongEnough = val.length >= 3;
+    if (isLongEnough && (TONER_DB[val] || shortcuts[val])) {
+      finalCode = shortcuts[val] || val;
+      setFocusTarget({ id, type: 'weight' });
+    }
+    setter(prev => prev.map(t => t.id === id ? { ...t, code: finalCode } : t));
+  };
+
+  const handleCodeBlur = (id: string, isPearl = false) => {
+    const setter = isPearl ? setPearlToners : setToners;
+    setter(prev => prev.map(t => {
+      if (t.id !== id || !t.code.trim()) return t;
+      return { ...t, code: resolveCode(t.code) };
+    }));
   };
 
   const handleWeightInputChange = (id: string, rawValue: string, isPearl = false) => {
@@ -1753,7 +1767,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
                           ref={el => { codeRefs.current[toner.id] = el; }} 
                           value={toner.code.replace('WT ', '').replace('PP ', '')} 
                           onChange={e => handleCodeChange(toner.id, e.target.value, false)} 
-                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setFocusTarget({ id: toner.id, type: 'weight' }); } }}
+                          onBlur={() => handleCodeBlur(toner.id, false)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCodeBlur(toner.id, false); setFocusTarget({ id: toner.id, type: 'weight' }); } }}
                           type="text"
                           inputMode="decimal" 
                           pattern="[0-9]*" 
@@ -2035,7 +2050,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
                             ref={el => { codeRefs.current[toner.id] = el; }} 
                             value={toner.code.replace('WT ', '').replace('PP ', '')} 
                             onChange={e => handleCodeChange(toner.id, e.target.value, true)} 
-                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setFocusTarget({ id: toner.id, type: 'weight' }); } }}
+                            onBlur={() => handleCodeBlur(toner.id, true)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCodeBlur(toner.id, true); setFocusTarget({ id: toner.id, type: 'weight' }); } }}
                             type="text" 
                             inputMode="decimal"
                             pattern="[0-9]*"
