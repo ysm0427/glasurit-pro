@@ -1527,8 +1527,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                           <div>
-                              <label className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1"><UserCheck size={12}/> 작업자 이름</label>
-                              <input type="text" value={authForm.name} onChange={e => setAuthForm({...authForm, name: e.target.value})} placeholder="예: 홍길동" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-bold focus:outline-none focus:border-blue-500"/>
+                              <label className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1"><UserCheck size={12}/> 작업자 이름 (닉네임 사용 가능)</label>
+                              <input type="text" value={authForm.name} onChange={e => setAuthForm({...authForm, name: e.target.value})} placeholder="예: 홍길동 (닉네임 사용 가능)" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-bold focus:outline-none focus:border-blue-500"/>
                           </div>
                           <div>
                               <label className="text-xs font-bold text-slate-600 mb-1 flex items-center gap-1"><Users size={12}/> 연령(나이)</label>
