@@ -366,6 +366,22 @@ const MIXING_DATA: Record<string, any> = {
 const polarToCartesian = (centerX: number, centerY: number, radius: number, angleInDegrees: number) => { const angleInRadians = (angleInDegrees - 90) * Math.PI / 180.0; return { x: centerX + (radius * Math.cos(angleInRadians)), y: centerY + (radius * Math.sin(angleInRadians)) }; };
 const describeArc = (x: number, y: number, innerRadius: number, outerRadius: number, startAngle: number, endAngle: number) => { const startOuter = polarToCartesian(x, y, outerRadius, endAngle); const endOuter = polarToCartesian(x, y, outerRadius, startAngle); const startInner = polarToCartesian(x, y, innerRadius, endAngle); const endInner = polarToCartesian(x, y, innerRadius, startAngle); const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1"; return [ "M", startOuter.x, startOuter.y, "A", outerRadius, outerRadius, 0, largeArcFlag, 0, endOuter.x, endOuter.y, "L", endInner.x, endInner.y, "A", innerRadius, innerRadius, 0, largeArcFlag, 1, startInner.x, startInner.y, "Z" ].join(" "); };
 
+const getPostPaintBrand = (post: any): string => {
+  if (post?.paintBrand) return post.paintBrand;
+  const firstCode = String(post?.baseFormula?.[0]?.code || post?.pearlFormula?.[0]?.code || '').toUpperCase().trim();
+  if (firstCode.startsWith('Q-') || /^Q\d/.test(firstCode)) return '워터큐';
+  if (firstCode.startsWith('WT') || firstCode.startsWith('PP') || /^\d{3}$/.test(firstCode)) return '스피스헥커';
+  if (/^[MA]-?\d/.test(firstCode) || firstCode.includes('90-')) return '글라슈리트';
+  return '브랜드 미지정';
+};
+
+const getPaintBrandBadgeClass = (paintBrand: string): string => {
+  if (paintBrand === '워터큐') return 'bg-teal-600 text-white';
+  if (paintBrand === '스피스헥커') return 'bg-red-600 text-white';
+  if (paintBrand === '글라슈리트') return 'bg-blue-600 text-white';
+  return 'bg-slate-500 text-white';
+};
+
 interface BoardPost {
   id: number; brand: string; code: string; date: string; likes: number; views: number; author: string; spec: string;
   baseFormula: any[]; pearlFormula: any[]; isThreeCoat: boolean; images: string[]; deletedImages?: { url: string; deletedAt: number }[]; 
@@ -1407,6 +1423,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
           }
 
           const newPost = { 
+              paintBrand: '글라슈리트',
               brand: carModel || '미지정', 
               code: targetColorCode, 
               date: timeFormatted, 
@@ -3342,12 +3359,14 @@ if (masterKey === "7777") {
                 {boardPosts.filter(p => {
                     const passBrandFilter = boardBrandFilter === '전체' || p.brand === boardBrandFilter;
                     const searchLower = boardSearch.toLowerCase();
-                    const passSearch = p.brand.toLowerCase().includes(searchLower) || p.code.toLowerCase().includes(searchLower) || p.spec.toLowerCase().includes(searchLower);
+                    const pBrand = getPostPaintBrand(p).toLowerCase();
+                    const passSearch = pBrand.includes(searchLower) || p.brand.toLowerCase().includes(searchLower) || p.code.toLowerCase().includes(searchLower) || p.spec.toLowerCase().includes(searchLower);
                     return passBrandFilter && passSearch;
                 }).map(post => (
                     <div key={post.id} onClick={() => handleOpenPost(post)} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group flex flex-col gap-2">
                         <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`${getPaintBrandBadgeClass(getPostPaintBrand(post))} text-[10px] px-2 py-0.5 rounded font-black shadow-sm`}>{getPostPaintBrand(post)}</span>
                                 <span className="bg-slate-800 text-white text-[10px] px-2 py-0.5 rounded font-bold">{post.brand}</span>
                                 <span className="text-lg font-black text-emerald-700 uppercase tracking-wide group-hover:text-emerald-500 transition-colors notranslate" translate="no">{post.code}</span>
                             </div>
@@ -3391,7 +3410,7 @@ if (masterKey === "7777") {
         <div className="fixed inset-0 bg-slate-900/90 z-[2000] p-4 flex items-center justify-center animate-in fade-in backdrop-blur-sm">
            <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border border-slate-300">
                 <div className="p-4 bg-emerald-600 flex justify-between items-center text-white shrink-0">
-                    <h3 className="font-black flex items-center gap-2"><Layers size={18}/> {viewingPost.brand} - {viewingPost.code}</h3>
+                    <h3 className="font-black flex items-center gap-2"><Layers size={18}/> <span className={`text-[11px] px-2 py-0.5 rounded font-black ${getPaintBrandBadgeClass(getPostPaintBrand(viewingPost))}`}>{getPostPaintBrand(viewingPost)}</span> {viewingPost.brand} - {viewingPost.code}</h3>
                     <button onClick={() => setViewingPost(null)} className="hover:text-red-200 bg-emerald-700 p-1.5 rounded-full transition-colors"><X size={16}/></button>
                 </div>
                 <div className="flex-1 p-6 overflow-y-auto bg-slate-50 custom-scrollbar">
