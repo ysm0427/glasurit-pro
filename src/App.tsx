@@ -36,6 +36,12 @@ if (typeof window !== 'undefined' && !document.querySelector('#tailwind-script')
 // 🔄 가장 최신 패치(V2.9)의 날짜와 버전을 상단 배지에 자동 연동
 const PATCH_HISTORY = [
   {
+    version: "V3.1",
+    date: "2026.12.03",
+    title: "시편 브랜드 구분 · 닉네임 표기 · 워터큐 전용 자료실 및 제작 과정 개편",
+    details: "① 3사 공통 시편 게시판에 워터큐·스피스헥커·글라슈리트 브랜드 자동 저장 및 색상 배지·검색 적용 ② 최초 로그인 작업자 이름 입력란 '닉네임 사용 가능' 문구 3사 통일 ③ 워터큐 96종 원문 대조·단축번호(180→Q-0180) 자동이동·전용 기술자료실 4탭 및 스크롤 개선 ④ 제작 과정 다크 테마 통일 및 상단 업데이트 알림 배지 탑재"
+  },
+  {
     version: "V3.0",
     date: "2026.12.02",
     title: "3사 통합 플랫폼(Water-Q · Spies Hecker · Glasurit) & 공통 톡방 구축",
@@ -129,7 +135,7 @@ const PATCH_HISTORY = [
 
 // 🔄 배열의 첫 번째(최신) 항목을 읽어와 상단 배지에 자동 반영
 
-const LAST_PATCH_DATE = "2026.12.02 (V3.0 3사 통합 UI · 1회 승인 · 톡방/작업자/시편 동기화)";
+const LAST_PATCH_DATE = "2026.12.03 (V3.1 시편 브랜드 구분 · 닉네임 · 워터큐 자료실/입력 개편)";
 
 const GUIDE_IMAGES: Record<string, any[]> = {
   theory: [
@@ -889,6 +895,13 @@ const handleCreatePost = async (e: React.FormEvent) => {
   
   const [isGlossaryModalOpen, setIsGlossaryModalOpen] = useState(false);
   const [isProcessOpen, setIsProcessOpen] = useState(false);
+  const [hasUnreadUpdate, setHasUnreadUpdate] = useState(() => {
+    try {
+      return localStorage.getItem('josek_seen_patch_version') !== PATCH_HISTORY[0].version;
+    } catch {
+      return true;
+    }
+  });
   
   const [isBoardOpen, setIsBoardOpen] = useState(false); 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false); 
@@ -1679,8 +1692,23 @@ const handleCreatePost = async (e: React.FormEvent) => {
             <button onClick={() => setIsGlossaryModalOpen(true)} className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow transition-colors">
               📖 용어사전
             </button>
-            <button onClick={() => window.location.reload()} className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors">
-              🔄 업데이트
+            <button
+              onClick={() => {
+                if (hasUnreadUpdate) {
+                  try { localStorage.setItem('josek_seen_patch_version', PATCH_HISTORY[0].version); } catch {}
+                  setHasUnreadUpdate(false);
+                  setIsProcessOpen(true);
+                } else {
+                  window.location.reload();
+                }
+              }}
+              className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors"
+            >
+              🔄 업데이트 {hasUnreadUpdate && (
+                <span className="bg-red-500 text-white px-1.5 py-0.5 rounded-full text-[10px] font-black">
+                  1
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -3170,10 +3198,26 @@ if (masterKey === "7777") {
                 </p>
               </div>
               
-              {/* 1. DB Architecture 안내 */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2 text-xs sm:text-[13px] leading-relaxed break-keep">
-                <h4 className="text-slate-800 font-bold">1. Water-Q · Spies Hecker · Glasurit 통합 DB Architecture (진행 상황)</h4>
-                <p className="text-slate-600">현재 조색 관련 주요 알고리즘 및 데이터베이스 연동 작업이 순조롭게 진행 중입니다. 지속적인 업데이트를 통해 정확도를 높여가고 있습니다.</p>
+              {/* 1. DB Architecture & 3사 제작 과정 안내 (다크 테마 통일) */}
+              <div className="bg-slate-900 p-4 rounded-xl border border-slate-700 shadow-sm space-y-2.5 text-xs sm:text-[13px] leading-relaxed break-keep text-slate-200">
+                <h4 className="text-emerald-400 font-black text-sm">1. Water-Q · Spies Hecker · Glasurit Pro 제작 과정 및 통합 DB Architecture</h4>
+                <p className="text-slate-300">
+                  현장 도장 작업자가 3개 브랜드 시스템을 하나의 일관된 작업 흐름으로 사용할 수 있도록 단계별 구축 및 원문 검수를 진행하고 있습니다. (단, 타사 조색제 간 1:1 공식 매칭표는 별도 원자료 확보 후 반영 예정)
+                </p>
+                <div className="grid grid-cols-1 gap-2 pt-1 text-xs">
+                  <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-2.5">
+                    <div className="font-black text-teal-400 mb-0.5">• 노루페인트 워터큐 (Water-Q)</div>
+                    <div className="text-slate-300">조색제 특성표(96종) 및 시스템 카탈로그(20P) 원문 대조 검수, 6대 특성 분리, 전용 기술자료실 4탭(기초·시스템/희석·도장/컬러·펄 맵/특수·효과·한계) 및 단축번호(0 생략) 자동 커서 이동 구현</div>
+                  </div>
+                  <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-2.5">
+                    <div className="font-black text-red-400 mb-0.5">• 스피스헥커 (Spies Hecker Permahyd Hi-TEC 480)</div>
+                    <div className="text-slate-300">WT·PP 조색제 DB 및 4사 클리어코트 TDS 가이드, 2분할 입자/색상 칩, 실시간 배율 계산기 및 원클릭 브랜드 스위처 연동</div>
+                  </div>
+                  <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-2.5">
+                    <div className="font-black text-blue-400 mb-0.5">• 글라슈리트 (Glasurit 90-Line) & 3사 공통 인프라</div>
+                    <div className="text-slate-300">90라인 조색 DB·6탭 카탈로그 구축, 1회 관리자 승인 프리패스, 3사 공통 실시간 톡방·접속자 현황·브랜드 배지 구분 시편 게시판 동기화 완료</div>
+                  </div>
+                </div>
               </div>
 
               {/* 2. 패치 히스토리 전체 내역 추가 */}
