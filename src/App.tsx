@@ -2587,7 +2587,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               
               <div className="flex w-full gap-2 mt-2">
                 <button type="button" onClick={() => setIsExcelModalOpen(true)} className="flex-1 bg-slate-800 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-slate-700 shadow-sm whitespace-nowrap"><FileSpreadsheet size={14} className="mr-1 hidden sm:block"/> 📊 엑셀 양식·단가 설정</button>
-                <button type="button" onClick={handleOneClickLedgerAndCopy} className="flex-1 bg-green-600 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-green-700 shadow-sm whitespace-nowrap">⚡ 원클릭 복사·장부 기록</button>
+                <button type="button" onClick={handleOneClickLedgerAndCopy} className="flex-1 bg-green-600 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-green-700 shadow-sm whitespace-nowrap">⚡ 데이터 자동 등록</button>
                 
                 <input type="file" ref={fileInputRef} onChange={handleImageUpload} accept="image/*" className="hidden" />
                 <button onClick={() => fileInputRef.current?.click()} className={`flex-[1.2] ${attachedImages.length > 0 ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-700 hover:bg-slate-600'} text-white p-3 rounded text-xs font-black flex items-center justify-center shadow-sm`}>
