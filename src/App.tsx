@@ -1980,9 +1980,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
       const codeStr = targetColorCode.trim() || '미지정';
       const jobStr = jobDescription.trim() || '미입력';
       const noteStr = specialNotes.trim() || '-';
-      const rawPigment = parseFloat(totalFinalWeight) || 0;
+      const rawPigment = Number((parseFloat(totalFinalWeight) || 0).toFixed(1));
       const pigmentNumStr = Number.isInteger(rawPigment) ? String(rawPigment) : String(Number(rawPigment.toFixed(1)));
-      const rawClear = isClearCoatMode ? clearTotalGrams : 0;
+      const rawClear = isClearCoatMode ? Number((clearTotalGrams || 0).toFixed(1)) : 0;
       const clearNumStr = Number.isInteger(rawClear) ? String(rawClear) : String(Number(rawClear.toFixed(1)));
       const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
       const pigmentCost = Math.round(rawPigment * unitPrice);
@@ -2074,8 +2074,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
       })();
       const monthKey = `${parsedMonthNum}월`;
       const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
-      const rawPigment = parseFloat(totalFinalWeight) || 0;
-      const rawClear = isClearCoatMode ? clearTotalGrams : 0;
+      const rawPigment = Number((parseFloat(totalFinalWeight) || 0).toFixed(1));
+      const rawClear = isClearCoatMode ? Number((clearTotalGrams || 0).toFixed(1)) : 0;
       const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
       const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
       const clearPresetName = !isClearCoatMode
@@ -2177,8 +2177,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
           const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
           const authorName = adminNow ? '관리자' : ((typeof authForm !== 'undefined' && authForm?.name?.trim()) ? authForm.name.trim() : '현장 작업자');
           const authorLocation = adminNow ? '[총괄 관리자]' : ((typeof authForm !== 'undefined' && authForm?.location?.trim()) ? authForm.location.trim() : '지점');
-          const rawPigment = parseFloat(totalFinalWeight) || 0;
-          const rawClear = isClearCoatMode ? clearTotalGrams : 0;
+          const rawPigment = Number((parseFloat(totalFinalWeight) || 0).toFixed(1));
+          const rawClear = isClearCoatMode ? Number((clearTotalGrams || 0).toFixed(1)) : 0;
           const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
           const pigmentCost = Math.round(rawPigment * unitPrice);
           const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
@@ -4204,8 +4204,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
                         <p className="text-sm text-slate-600 font-bold mb-1 break-keep mt-1">{post.spec}</p>
                         {((post as any).pigmentCost !== undefined || (post as any).clearCost !== undefined) && (
                             <div className="mt-1 mb-1.5 inline-flex flex-wrap items-center gap-2 bg-teal-50 border border-teal-200 text-teal-900 text-[11px] font-bold px-2.5 py-1 rounded-lg">
-                                <span>🎨 안료 {(post as any).pigmentGrams || 0}g (<b>{Number((post as any).pigmentCost || 0).toLocaleString()}원</b>)</span>
-                                <span>✨ 클리어 {(post as any).clearGrams || 0}g (<b>{Number((post as any).clearCost || 0).toLocaleString()}원</b>)</span>
+                                <span>🎨 안료 {Number(Number((post as any).pigmentGrams || 0).toFixed(1))}g (<b>{Number((post as any).pigmentCost || 0).toLocaleString()}원</b>)</span>
+                                <span>✨ 클리어 {Number(Number((post as any).clearGrams || 0).toFixed(1))}g (<b>{Number((post as any).clearCost || 0).toLocaleString()}원</b>)</span>
                             </div>
                         )}
                         

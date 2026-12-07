@@ -231,8 +231,8 @@ export default function ExcelSyncModal({
                 <b>수리/교환/시편·판수</b>가 자동 계산돼요.
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
-                <b>2단계 · 배합 맞추고 복사 누르기:</b> 조색 후 아래 초록색{' '}
-                <b>[Step 2. 현재 데이터 엑셀 복사]</b> 버튼을 누르면 웹 앱 DB 기록과 복사가 동시에 완료됩니다.
+                <b>2단계 · 배합 맞추고 자동 등록 누르기:</b> 조색 후 메인 화면의 초록색{' '}
+                <b>[⚡ 데이터 자동 등록]</b> 버튼을 누르면 16열(A~P) 복사와 월별 장부·웹 DB 기록이 동시에 완료됩니다.
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
                 <b>3단계 · 엑셀에 붙여넣기 (Ctrl+V):</b>{' '}
@@ -529,13 +529,7 @@ export default function ExcelSyncModal({
             >
               <Download size={15} /> Step 1. 기본 엑셀 양식(.xlsx) 다운로드
             </button>
-            <button
-              type="button"
-              onClick={onDirectExcelCopy}
-              className="flex-1 bg-green-600 text-white py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:bg-green-700 transition-colors"
-            >
-              🚀 Step 2. 현재 데이터 엑셀 복사 (16열 A~P + 웹 DB 자동 기록)
-            </button>
+
           </div>
         </div>
       </div>
