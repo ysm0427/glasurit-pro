@@ -209,7 +209,7 @@ export default function ExcelSyncModal({
               </div>
             </div>
             <p className="text-[11px] text-green-800 font-bold mt-2">
-              ※ 출력 열 순서: 날짜 · 차량번호 · 작업자 · 차종 · 컬러코드 · 작업내용 · 특이사항 · 도료브랜드 · 안료(g) · 클리어(g)
+              ※ 출력 열 순서 (A2:K2, 11열): 등록날짜 · 차량번호 · 작업자 · 브랜드/차종 · 컬러코드 · 작업내용 · 특이사항 · 도료브랜드 · 안료(g) · 클리어(g) · 배합보기
             </p>
           </div>
 
@@ -386,7 +386,7 @@ export default function ExcelSyncModal({
               onClick={onCopyExcelTemplate}
               className="flex-1 bg-slate-800 text-white py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-700 transition-colors"
             >
-              📋 Step 1. 엑셀 기본 양식 복사 (10열 + 검색기/요약 수식틀)
+              📋 Step 1. 엑셀 기본 양식 복사 (11열 + 검색기/요약 수식틀)
             </button>
             <button
               type="button"

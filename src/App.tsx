@@ -31,10 +31,10 @@ if (typeof window !== 'undefined' && !document.querySelector('#tailwind-script')
 // 🔄 가장 최신 패치(V2.9)의 날짜와 버전을 상단 배지에 자동 연동
 const PATCH_HISTORY = [
   {
-    version: "2026.12.06 V3.5",
-    date: "2026.12.06",
+    version: "2026.12.07 V3.5",
+    date: "2026.12.07",
     title: "V3.5 통합 마스터 업데이트 (스텔스 관리자 · 시편 브랜드 배지 · 클리어 엑셀 v16 연동 · 모듈화)",
-    details: "① 열쇠(🔒) 잠금 기반 관리자(73046640) 즉시 진입 및 일반 사용자 목록·로그 비공개 스텔스 모드 적용 ② 전체 작업자 목록·누적 횟수 유지 + 실시간 '● 접속중' 배지(visibilitychange/pagehide) 병기 ③ 시편 게시판 브랜드별 실제 등록 수량 배지 표시 및 관리자/작성자 DB 영구 삭제 ④ '화면 ON' 제거 및 '프로 제작 과정' 버튼 상단 이동 ⑤ 클리어 코트 스마트 배합기 3종 프리셋·세부 합계 표기 및 엑셀 v16 클리어 사용량·금액·10열 복사 연동 ⑥ 4개 핵심 컴포넌트 모듈화(ClearMixer, VisualGuide, ExcelSyncModal, AdminPanel)"
+    details: "① 열쇠(🔒) 잠금 기반 관리자(73046640) 즉시 진입 및 일반 사용자 목록·로그 비공개 스텔스 모드 적용 ② 전체 작업자 목록·누적 횟수 유지 + 실시간 '🟢 실접속중' 배지(visibilitychange/pagehide) 병기 ③ 시편 게시판 브랜드별 실제 등록 수량 배지 표시 및 관리자/작성자 DB 영구 삭제 ④ '화면 ON' 제거 및 '프로 제작 과정' 버튼 상단 이동 ⑤ 클리어 코트 스마트 배합기 3종 프리셋·세부 합계 표기 및 엑셀 v16 클리어 사용량·금액·11열(A2:K2) 복사 연동 ⑥ 4개 핵심 컴포넌트 모듈화(ClearMixer, VisualGuide, ExcelSyncModal, AdminPanel)"
   },
   {
     version: "V3.5",
@@ -160,7 +160,7 @@ const PATCH_HISTORY = [
 
 // 🔄 배열의 첫 번째(최신) 항목을 읽어와 상단 배지에 자동 반영
 
-const LAST_PATCH_DATE = "2026.12.06 (V3.5 통합 마스터 업데이트)";
+const LAST_PATCH_DATE = "2026.12.07 (V3.5 통합 마스터 업데이트)";
 
 const GUIDE_IMAGES: Record<string, any[]> = {
   theory: [
@@ -1847,7 +1847,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
   const clearTotalGrams = (parseFloat(clearWeight) || 0) + (parseFloat(hardenerWeight) || 0) + (parseFloat(thinnerWeight) || 0);
 
   const handleCopyExcelTemplate = () => {
-      const headers = ['날짜', '차량번호', '작업자', '차종', '컬러코드', '작업내용', '특이사항', '도료브랜드', '안료(g)', '클리어(g)'];
+      const headers = ['등록날짜', '차량번호', '작업자', '브랜드/차종', '컬러코드', '작업내용', '특이사항', '도료브랜드', '안료(g)', '클리어(g)', '배합보기'];
       const thStyle = 'background-color:#fce7f3;color:#831843;font-weight:bold;text-align:center;border:1px solid #94a3b8;padding:6px 10px;';
       const tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;';
       const numTdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;text-align:right;mso-number-format:"#,##0.##";';
@@ -1864,9 +1864,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
       const rightRows: Record<number, { type: 'header' | 'searchInput' | 'searchVal' | 'summary' | 'total'; label: string; formula: string }> = {
           1: { type: 'header', label: '🔍 차량번호 검색기', formula: '' },
           2: { type: 'searchInput', label: '검색어 (뒤 4자리)', formula: '' },
-          3: { type: 'searchVal', label: '입고일', formula: '=IF(M2="","",IFERROR(INDEX(A2:A500,MATCH("*"&M2&"*",B2:B500,0)),"미등록"))' },
-          4: { type: 'searchVal', label: '작업자/차종', formula: '=IF(M2="","",IFERROR(INDEX(C2:C500,MATCH("*"&M2&"*",B2:B500,0))&" / "&INDEX(D2:D500,MATCH("*"&M2&"*",B2:B500,0)),"-"))' },
-          5: { type: 'searchVal', label: '도료/안료/클리어', formula: '=IF(M2="","",IFERROR(INDEX(H2:H500,MATCH("*"&M2&"*",B2:B500,0))&" / "&INDEX(I2:I500,MATCH("*"&M2&"*",B2:B500,0))&"g / "&INDEX(J2:J500,MATCH("*"&M2&"*",B2:B500,0))&"g","-"))' },
+          3: { type: 'searchVal', label: '입고일', formula: '=IF(N2="","",IFERROR(INDEX(A2:A500,MATCH("*"&N2&"*",B2:B500,0)),"미등록"))' },
+          4: { type: 'searchVal', label: '작업자/차종', formula: '=IF(N2="","",IFERROR(INDEX(C2:C500,MATCH("*"&N2&"*",B2:B500,0))&" / "&INDEX(D2:D500,MATCH("*"&N2&"*",B2:B500,0)),"-"))' },
+          5: { type: 'searchVal', label: '도료/안료/클리어', formula: '=IF(N2="","",IFERROR(INDEX(H2:H500,MATCH("*"&N2&"*",B2:B500,0))&" / "&INDEX(I2:I500,MATCH("*"&N2&"*",B2:B500,0))&"g / "&INDEX(J2:J500,MATCH("*"&N2&"*",B2:B500,0))&"g","-"))' },
           7: { type: 'header', label: '📊 월별 요약 현황', formula: '' },
           8: { type: 'summary', label: '총 입고 대수', formula: '=COUNTA(B2:B500)' },
           9: { type: 'summary', label: '워터큐 건수 / 안료(g)', formula: '=COUNTIF(H2:H500,"워터큐")&"건 / "&SUMIF(H2:H500,"워터큐",I2:I500)&"g"' },
@@ -1899,8 +1899,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
               `<td style="${tdStyle}text-align:center;"></td>` +
               `<td style="${numTdStyle}"></td>` +
               `<td style="${numTdStyle}"></td>` +
+              `<td style="${tdStyle}text-align:center;"></td>` +
               `<td style="${spacerStyle}"></td>`;
-          const leftPlain = ['', '', '', '', '', '', '', '', '', '', ''];
+          const leftPlain = ['', '', '', '', '', '', '', '', '', '', '', ''];
 
           const rr = rightRows[r];
           let rightHtml = '<td></td><td></td>';
@@ -1930,7 +1931,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
 
       const htmlText = `<meta charset="utf-8"><table style="border-collapse:collapse;font-family:'맑은 고딕',sans-serif;font-size:10pt;">${htmlRows.join('')}</table>`;
       const plainText = plainRows.join('\n');
-      copyRichExcelToClipboard(htmlText, plainText, "✅ 엑셀 v16 기본 양식(10열 A~J + 검색기·요약 수식틀)이 복사되었습니다!\n엑셀 A1 셀에 바로 붙여넣기(Ctrl+V) 하세요.");
+      copyRichExcelToClipboard(htmlText, plainText, "✅ 엑셀 v16 기본 양식(11열 A~K + 검색기·요약 수식틀)이 복사되었습니다!\n엑셀 A1 셀에 바로 붙여넣기(Ctrl+V) 하세요.");
   };
 
   const handleDirectExcelCopy = async () => {
@@ -1946,6 +1947,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
       const pigmentNumStr = Number.isInteger(rawPigment) ? String(rawPigment) : String(Number(rawPigment.toFixed(1)));
       const rawClear = isClearCoatMode ? clearTotalGrams : 0;
       const clearNumStr = Number.isInteger(rawClear) ? String(rawClear) : String(Number(rawClear.toFixed(1)));
+      const shareUrl = generateSyncUrl();
 
       const tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;';
       const numTdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;text-align:right;mso-number-format:"#,##0.##";';
@@ -1961,6 +1963,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
           `<td style="${tdStyle}text-align:center;font-weight:bold;">${brandName}</td>` +
           `<td style="${numTdStyle}">${pigmentNumStr}</td>` +
           `<td style="${numTdStyle}">${clearNumStr}</td>` +
+          `<td style="${tdStyle}text-align:center;"><a href="${shareUrl}" style="color:#2563eb;font-weight:bold;text-decoration:underline;">[${brandName} 배합 보기]</a></td>` +
           `</tr></table>`;
 
       const plainText = [
@@ -1973,10 +1976,11 @@ const handleCreatePost = async (e: React.FormEvent) => {
           noteStr,
           brandName,
           pigmentNumStr,
-          clearNumStr
+          clearNumStr,
+          `=HYPERLINK("${shareUrl}", "[${brandName} 배합 보기]")`
       ].join('\t');
 
-      copyRichExcelToClipboard(htmlText, plainText, `✅ [${brandName}] 엑셀 v16 10열 데이터가 복사되었습니다! (안료 ${pigmentNumStr}g / 클리어 ${clearNumStr}g)\n엑셀 A열 빈 줄에 붙여넣기(Ctrl+V) 하세요.`);
+      copyRichExcelToClipboard(htmlText, plainText, `✅ [${brandName}] 엑셀 v16 11열(A2:K2) 데이터가 복사되었습니다! (안료 ${pigmentNumStr}g / 클리어 ${clearNumStr}g)\n엑셀 A2 셀(또는 빈 줄 A열)에 붙여넣기(Ctrl+V) 하세요.`);
 
       if (vehicleNumber.trim() || targetColorCode.trim()) {
           try {
@@ -2984,7 +2988,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                         <span className="font-black text-slate-800 text-sm flex items-center gap-1.5 flex-wrap">
                             [{user.branch}] {user.name}
                             {user.isActive ? (
-                              <span className="bg-emerald-100 text-emerald-700 border border-emerald-300 text-[10px] px-1.5 py-0.5 rounded-full font-black">● 접속중</span>
+                              <span className="bg-emerald-100 text-emerald-700 border border-emerald-300 text-[10px] px-1.5 py-0.5 rounded-full font-black">🟢 실접속중</span>
                             ) : (
                               <span className="bg-slate-100 text-slate-500 border border-slate-200 text-[10px] px-1.5 py-0.5 rounded-full font-bold">오프라인</span>
                             )}
