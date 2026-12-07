@@ -1181,13 +1181,13 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       });
 
       
-
-      const myBranch = (authForm?.location || '').trim();
+const myBranch = (authForm?.location || '').trim();
+      const isAdminCheck = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
       const visibleUsers = allDocs.filter(u => {
-        if (!u.isActive) return false;
+        if (u.isAdmin && !isAdminCheck) return false;
+        if (!isAdminCheck && myBranch && u.branch && u.branch !== '미입력' && u.branch !== myBranch) return false;
         return true;
       });
-
       const userMap = new Map();
       visibleUsers.forEach(u => {
         const key = `${u.branch}_${u.name}`;
