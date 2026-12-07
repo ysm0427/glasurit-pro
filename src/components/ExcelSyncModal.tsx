@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, BarChart3, FileSpreadsheet, Mail, Printer, Search, X } from 'lucide-react';
+import { Activity, BarChart3, Download, FileSpreadsheet, Mail, Printer, Search, X } from 'lucide-react';
+import { downloadExcelV16Workbook } from '../utils/excelV16Generator';
 
 interface PriceRow {
   id: number;
@@ -27,7 +28,7 @@ interface ExcelSyncModalProps {
   setV16BrandUnitPrices: React.Dispatch<React.SetStateAction<{ waterq: number; hitec: number; glasurit: number }>>;
   detectJobTypeAndPanels: (desc: string) => { jobType: string; panelCount: number };
   onSendSettlementEmail: () => void;
-  onCopyExcelTemplate: () => void;
+  onCopyExcelTemplate?: () => void;
   onDirectExcelCopy: () => void;
   onSelectBoardPost?: (post: any) => void;
 }
@@ -51,7 +52,7 @@ export default function ExcelSyncModal({
   setV16BrandUnitPrices,
   detectJobTypeAndPanels,
   onSendSettlementEmail,
-  onCopyExcelTemplate,
+  onCopyExcelTemplate: _onCopyExcelTemplate,
   onDirectExcelCopy,
   onSelectBoardPost,
 }: ExcelSyncModalProps) {
@@ -201,7 +202,7 @@ export default function ExcelSyncModal({
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
                 <b>3단계 · 엑셀에 붙여넣기 (Ctrl+V):</b>{' '}
-                <code>차량입고현황_통합관리_2027년_v16.xlsx</code> A열 빈 줄에 붙여넣으면 수식 열을 침범하지 않고 금액·합계가 자동 반영됩니다.
+                <code>차량입고현황_통합관리_2027년_v16.xlsx</code> 1월~12월 시트의 A2:K2(또는 빈 줄 A열)에 붙여넣으면 L~P열 수식과 합계가 자동 반영됩니다.
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
                 <b>4단계 · 차트 확인 & 한 장 인쇄:</b> 월별 추세와 총 판수를 보고 위{' '}
@@ -383,10 +384,10 @@ export default function ExcelSyncModal({
           <div className="flex flex-col sm:flex-row gap-2 no-print">
             <button
               type="button"
-              onClick={onCopyExcelTemplate}
-              className="flex-1 bg-slate-800 text-white py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-700 transition-colors"
+              onClick={() => downloadExcelV16Workbook({ v16BrandUnitPrices, v16PriceRows })}
+              className="flex-1 bg-slate-800 text-white py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-700 transition-colors flex items-center justify-center gap-1.5"
             >
-              📋 Step 1. 엑셀 기본 양식 복사 (11열 + 검색기/요약 수식틀)
+              <Download size={15} /> Step 1. 기본 엑셀 양식(.xlsx) 다운로드
             </button>
             <button
               type="button"
