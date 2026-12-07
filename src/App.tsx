@@ -1159,7 +1159,7 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
           ? d.lastActive.toMillis()
           : Number(d.lastActive || d.lastActiveAt || d.connectedAt || 0);
         const onlineFlag = d.isOnline !== undefined ? d.isOnline === true : d.isActive !== false;
-        const activeNow = onlineFlag && (Date.now() - rawLastActive <= 90000);
+const activeNow = onlineFlag;
         return {
           id: docItem.id,
           brand: d.brand || d.company || '미입력',
