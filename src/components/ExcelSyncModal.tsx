@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Activity, BarChart3, Download, FileSpreadsheet, Mail, Printer, Search, X } from 'lucide-react';
 import { downloadExcelV16Workbook } from '../utils/excelV16Generator';
 
@@ -7,6 +7,12 @@ interface PriceRow {
   name: string;
   liters: string;
   price: string;
+}
+
+export interface ClearUnitPrices {
+  main: number;
+  sub1: number;
+  sub2: number;
 }
 
 interface ExcelSyncModalProps {
@@ -26,6 +32,10 @@ interface ExcelSyncModalProps {
   setV16PriceRows: React.Dispatch<React.SetStateAction<PriceRow[]>>;
   v16BrandUnitPrices: { waterq: number; hitec: number; glasurit: number };
   setV16BrandUnitPrices: React.Dispatch<React.SetStateAction<{ waterq: number; hitec: number; glasurit: number }>>;
+  v16ClearUnitPrices: ClearUnitPrices;
+  setV16ClearUnitPrices: React.Dispatch<React.SetStateAction<ClearUnitPrices>>;
+  activeClearPresetKey: 'main' | 'sub1' | 'sub2';
+  setActiveClearPresetKey: React.Dispatch<React.SetStateAction<'main' | 'sub1' | 'sub2'>>;
   detectJobTypeAndPanels: (desc: string) => { jobType: string; panelCount: number };
   onSendSettlementEmail: () => void;
   onCopyExcelTemplate?: () => void;
@@ -50,12 +60,24 @@ export default function ExcelSyncModal({
   setV16PriceRows,
   v16BrandUnitPrices,
   setV16BrandUnitPrices,
+  v16ClearUnitPrices,
+  setV16ClearUnitPrices,
+  activeClearPresetKey,
+  setActiveClearPresetKey,
   detectJobTypeAndPanels,
   onSendSettlementEmail,
   onCopyExcelTemplate: _onCopyExcelTemplate,
   onDirectExcelCopy,
   onSelectBoardPost,
 }: ExcelSyncModalProps) {
+  const [priceTab, setPriceTab] = useState<'pigment' | 'clear'>('pigment');
+  const [clearBaseL, setClearBaseL] = useState('5');
+  const [clearBasePrice, setClearBasePrice] = useState('100000');
+  const [clearHardL, setClearHardL] = useState('2.5');
+  const [clearHardPrice, setClearHardPrice] = useState('60000');
+  const [clearThinL, setClearThinL] = useState('5');
+  const [clearThinPrice, setClearThinPrice] = useState('50000');
+
   if (!isOpen) return null;
 
   const { jobType, panelCount } = detectJobTypeAndPanels(jobDescription);
@@ -63,17 +85,23 @@ export default function ExcelSyncModal({
   const unitPrice = v16BrandUnitPrices[brandKey] || 0;
   const pigmentCost = Math.round(pigmentGrams * unitPrice);
   const clearGrams = Number((clearTotalWeight || 0).toFixed(1));
-  const clearCost = Math.round(clearGrams * unitPrice);
+  const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
+  const clearCost = Math.round(clearGrams * clearUnitPrice);
 
   const totalLiters = v16PriceRows.reduce((acc, r) => acc + (parseFloat(r.liters) || 0), 0);
   const totalGrams = totalLiters * 1000;
   const totalPrice = v16PriceRows.reduce((acc, r) => acc + (parseFloat(r.price) || 0), 0);
   const avgPerGram = totalGrams > 0 ? Math.round((totalPrice / totalGrams) * 10) / 10 : 0;
 
+  const cTotalL = (parseFloat(clearBaseL) || 0) + (parseFloat(clearHardL) || 0) + (parseFloat(clearThinL) || 0);
+  const cTotalGrams = cTotalL * 1000;
+  const cTotalPrice = (parseFloat(clearBasePrice) || 0) + (parseFloat(clearHardPrice) || 0) + (parseFloat(clearThinPrice) || 0);
+  const clearCalcPerGram = cTotalGrams > 0 ? Math.round((cTotalPrice / cTotalGrams) * 10) / 10 : 0;
+
   const q = v15SearchQuery.trim();
   const matchedRecords = q
     ? boardPosts.filter((p: any) => {
-        const hay = `${p.vehicleNumber || ''} ${p.code || ''} ${p.spec || ''} ${p.carModel || ''}`.toLowerCase();
+        const hay = `${p.vehicleNumber || ''} ${p.code || ''} ${p.spec || ''} ${p.carModel || ''} ${p.brand || ''}`.toLowerCase();
         return hay.includes(q.toLowerCase());
       })
     : [];
@@ -94,7 +122,7 @@ export default function ExcelSyncModal({
             <FileSpreadsheet size={18} />
             <h3 className="font-bold text-sm sm:text-base">엑셀 v16 통합 연동 · 단가 자동 취합 · 입고/정산 미리보기</h3>
             <span className="bg-emerald-500/30 border border-emerald-300/40 text-[10px] px-2 py-0.5 rounded-full font-black">
-              V3.5 현장 최적화
+              V3.5 통합
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -123,15 +151,15 @@ export default function ExcelSyncModal({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto flex-1 bg-slate-50 space-y-4">
-          {/* 상단 검색·요약 고정 바 */}
-          <div className="sticky top-0 z-10 bg-white border-2 border-amber-300 rounded-xl p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
+          {/* 상단 검색·요약 독립 블록 (스크롤 시 하단 가이드와 겹치지 않도록 분리) */}
+          <div className="relative bg-white border-2 border-amber-300 rounded-xl p-3 shadow-sm space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-1">
               <span className="text-xs font-black text-amber-800 flex items-center gap-1.5">
                 <Search size={14} className="text-amber-600" />
-                웹 앱 내 저장된 시편·차량 기록 검색
+                웹 앱 내 저장된 시편·차량 기록 통합 검색 (차량번호 · 컬러코드 · 차종)
               </span>
               <span className="text-[10px] font-bold text-slate-400">
-                엑셀 복사·저장 시 차량번호 및 배합 내역 자동 기록
+                엑셀 복사·시편 저장 시 차량번호 및 배합·비용 내역 자동 기록
               </span>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -140,7 +168,7 @@ export default function ExcelSyncModal({
                   type="text"
                   value={v15SearchQuery}
                   onChange={(e) => setV15SearchQuery(e.target.value)}
-                  placeholder="차량번호 뒤 4자리 통합 검색 (예: 3456)"
+                  placeholder="차량번호 뒤 4자리(예: 3000) 또는 컬러코드(예: 197, UX) 검색"
                   className="w-full bg-amber-50 border border-amber-300 rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-amber-500"
                 />
               </div>
@@ -165,15 +193,21 @@ export default function ExcelSyncModal({
             {q && (
               <div className="mt-2 pt-2 border-t border-amber-100 text-xs text-slate-700 flex flex-wrap gap-2">
                 <span className="font-bold text-amber-700">🔍 검색 결과 ({q}):</span>
-                {matchedRecords.slice(0, 5).map((p: any, i: number) => (
+                {matchedRecords.slice(0, 6).map((p: any, i: number) => (
                   <button
                     key={p.id || i}
                     type="button"
-                    onClick={() => onSelectBoardPost && onSelectBoardPost(p)}
+                    onClick={() => {
+                      try {
+                        if (onSelectBoardPost) onSelectBoardPost(p);
+                      } catch (err) {
+                        console.error('검색 결과 열기 실패:', err);
+                      }
+                    }}
                     className="bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded font-bold text-left transition-colors"
                   >
                     {p.vehicleNumber ? `[${p.vehicleNumber}] ` : ''}
-                    {p.brand || '시편'} · {p.code} ({p.author || '작업자'})
+                    {p.brand || p.carModel || '시편'} · {p.code || '미지정'} ({p.author || '작업자'})
                   </button>
                 ))}
                 {matchedRecords.length === 0 && (
@@ -275,7 +309,7 @@ export default function ExcelSyncModal({
             </div>
           </div>
 
-          {/* 거래처 단가표 자동 취합 계산기 */}
+          {/* 거래처 단가표 자동 취합 계산기 (안료 / 클리어 전환 탭) */}
           <div className="bg-white border-2 border-teal-200 rounded-xl p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -286,94 +320,184 @@ export default function ExcelSyncModal({
                   1L·3L·5L처럼 통 크기와 가격이 달라도 <b>총 가격 ÷ 총 용량(g)</b> 공식으로 정확한 1g당 가중 평균 단가를 자동 계산합니다.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setV16PriceRows((prev) => [
-                    ...prev,
-                    { id: Date.now(), name: `추가 품목 ${prev.length + 1}`, liters: '1', price: '0' },
-                  ])
-                }
-                className="bg-teal-600 hover:bg-teal-700 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-black shrink-0"
-              >
-                + 용량 추가
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {v16PriceRows.map((row) => (
-                <div key={row.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex flex-col gap-1.5 text-xs">
-                  <div className="flex justify-between items-center">
-                    <input
-                      type="text"
-                      value={row.name}
-                      onChange={(e) =>
-                        setV16PriceRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r))
-                        )
-                      }
-                      className="font-black text-slate-800 bg-transparent border-b border-slate-300 w-28 focus:outline-none text-[11px]"
-                    />
-                    {v16PriceRows.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setV16PriceRows((prev) => prev.filter((r) => r.id !== row.id))}
-                        className="text-red-400 hover:text-red-600 text-[10px] font-bold"
-                      >
-                        삭제
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={row.liters}
-                      onChange={(e) =>
-                        setV16PriceRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, liters: e.target.value } : r))
-                        )
-                      }
-                      className="w-16 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold"
-                    />
-                    <span className="text-slate-500 font-bold">L</span>
-                    <input
-                      type="number"
-                      step="1000"
-                      value={row.price}
-                      onChange={(e) =>
-                        setV16PriceRows((prev) =>
-                          prev.map((r) => (r.id === row.id ? { ...r, price: e.target.value } : r))
-                        )
-                      }
-                      className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold"
-                    />
-                    <span className="text-slate-500 font-bold">원</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-teal-50 border border-teal-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div className="font-bold text-teal-900">
-                📐 총 가격 <b>{totalPrice.toLocaleString()}원</b> ÷ 총 용량 <b>{totalGrams.toLocaleString()}g</b> ({totalLiters}L) ={' '}
-                <span className="text-teal-700 text-sm font-black">{avgPerGram}원/g</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">워터큐: {v16BrandUnitPrices.waterq}원/g</span>
-                <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">스피스헥커: {v16BrandUnitPrices.hitec}원/g</span>
-                <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">글라슈리트: {v16BrandUnitPrices.glasurit}원/g</span>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    setV16BrandUnitPrices((prev) => ({ ...prev, [brandKey]: avgPerGram }));
-                  }}
-                  className="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded font-black"
+                  onClick={() => setPriceTab('pigment')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors ${
+                    priceTab === 'pigment'
+                      ? 'bg-teal-600 text-white border-teal-700'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                  }`}
                 >
-                  현재 브랜드({brandName})에 단가 적용
+                  🎨 안료 단가 설정
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPriceTab('clear')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition-colors ${
+                    priceTab === 'clear'
+                      ? 'bg-cyan-600 text-white border-cyan-700'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                  }`}
+                >
+                  ✨ 클리어 단가 설정
                 </button>
               </div>
             </div>
+
+            {priceTab === 'pigment' ? (
+              <>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setV16PriceRows((prev) => [
+                        ...prev,
+                        { id: Date.now(), name: `추가 품목 ${prev.length + 1}`, liters: '1', price: '0' },
+                      ])
+                    }
+                    className="bg-teal-600 hover:bg-teal-700 text-white px-2.5 py-1 rounded-lg text-[11px] font-black"
+                  >
+                    + 용량 추가
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {v16PriceRows.map((row) => (
+                    <div key={row.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex flex-col gap-1.5 text-xs">
+                      <div className="flex justify-between items-center">
+                        <input
+                          type="text"
+                          value={row.name}
+                          onChange={(e) =>
+                            setV16PriceRows((prev) =>
+                              prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r))
+                            )
+                          }
+                          className="font-black text-slate-800 bg-transparent border-b border-slate-300 w-28 focus:outline-none text-[11px]"
+                        />
+                        {v16PriceRows.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setV16PriceRows((prev) => prev.filter((r) => r.id !== row.id))}
+                            className="text-red-400 hover:text-red-600 text-[10px] font-bold"
+                          >
+                            삭제
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={row.liters}
+                          onChange={(e) =>
+                            setV16PriceRows((prev) =>
+                              prev.map((r) => (r.id === row.id ? { ...r, liters: e.target.value } : r))
+                            )
+                          }
+                          className="w-16 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold"
+                        />
+                        <span className="text-slate-500 font-bold">L</span>
+                        <input
+                          type="number"
+                          step="1000"
+                          value={row.price}
+                          onChange={(e) =>
+                            setV16PriceRows((prev) =>
+                              prev.map((r) => (r.id === row.id ? { ...r, price: e.target.value } : r))
+                            )
+                          }
+                          className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold"
+                        />
+                        <span className="text-slate-500 font-bold">원</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-teal-50 border border-teal-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="font-bold text-teal-900">
+                    📐 총 가격 <b>{totalPrice.toLocaleString()}원</b> ÷ 총 용량 <b>{totalGrams.toLocaleString()}g</b> ({totalLiters}L) ={' '}
+                    <span className="text-teal-700 text-sm font-black">{avgPerGram}원/g</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">워터큐: {v16BrandUnitPrices.waterq}원/g</span>
+                    <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">스피스헥커: {v16BrandUnitPrices.hitec}원/g</span>
+                    <span className="bg-white border border-teal-200 px-2 py-0.5 rounded">글라슈리트: {v16BrandUnitPrices.glasurit}원/g</span>
+                    <button
+                      type="button"
+                      onClick={() => setV16BrandUnitPrices((prev) => ({ ...prev, [brandKey]: avgPerGram }))}
+                      className="bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1 rounded font-black"
+                    >
+                      현재 브랜드({brandName})에 단가 적용
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="bg-cyan-50/60 border border-cyan-200 rounded-lg p-2 space-y-1 text-xs">
+                    <div className="font-black text-cyan-900">클리어 주제</div>
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.1" value={clearBaseL} onChange={(e) => setClearBaseL(e.target.value)} className="w-16 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">L</span>
+                      <input type="number" step="1000" value={clearBasePrice} onChange={(e) => setClearBasePrice(e.target.value)} className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">원</span>
+                    </div>
+                  </div>
+                  <div className="bg-cyan-50/60 border border-cyan-200 rounded-lg p-2 space-y-1 text-xs">
+                    <div className="font-black text-cyan-900">전용 경화제</div>
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.1" value={clearHardL} onChange={(e) => setClearHardL(e.target.value)} className="w-16 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">L</span>
+                      <input type="number" step="1000" value={clearHardPrice} onChange={(e) => setClearHardPrice(e.target.value)} className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">원</span>
+                    </div>
+                  </div>
+                  <div className="bg-cyan-50/60 border border-cyan-200 rounded-lg p-2 space-y-1 text-xs">
+                    <div className="font-black text-cyan-900">전용 신너</div>
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.1" value={clearThinL} onChange={(e) => setClearThinL(e.target.value)} className="w-16 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">L</span>
+                      <input type="number" step="1000" value={clearThinPrice} onChange={(e) => setClearThinPrice(e.target.value)} className="flex-1 min-w-0 bg-white border border-slate-300 rounded px-1.5 py-1 text-right font-bold" />
+                      <span className="font-bold text-slate-500">원</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-cyan-50 border border-cyan-200 rounded-lg p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div className="font-bold text-cyan-900">
+                    ✨ 혼합 총 가격 <b>{cTotalPrice.toLocaleString()}원</b> ÷ 총 용량 <b>{cTotalGrams.toLocaleString()}g</b> ({cTotalL}L) ={' '}
+                    <span className="text-cyan-700 text-sm font-black">{clearCalcPerGram}원/g</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    {([
+                      ['main', '메인 클리어'],
+                      ['sub1', '서브 클리어 1'],
+                      ['sub2', '서브 클리어 2'],
+                    ] as const).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setActiveClearPresetKey(key);
+                          if (clearCalcPerGram > 0) {
+                            setV16ClearUnitPrices((prev) => ({ ...prev, [key]: clearCalcPerGram }));
+                          }
+                        }}
+                        className={`px-2 py-1 rounded border transition-colors ${
+                          activeClearPresetKey === key
+                            ? 'bg-cyan-700 text-white border-cyan-800'
+                            : 'bg-white text-cyan-900 border-cyan-200 hover:bg-cyan-100'
+                        }`}
+                      >
+                        {label}: {v16ClearUnitPrices[key]}원/g 적용
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950 leading-relaxed">
               <b>💡 쉽게 이해할 수 있는 단가 계산 원리:</b> 1L 통(50,000원)과 5L 통(200,000원)을 단순 평균 내면 5L 대용량 비중이 무시됩니다.{' '}
@@ -410,7 +534,7 @@ export default function ExcelSyncModal({
               onClick={onDirectExcelCopy}
               className="flex-1 bg-green-600 text-white py-3 rounded-xl font-black text-xs sm:text-sm shadow-md hover:bg-green-700 transition-colors"
             >
-              🚀 Step 2. 현재 데이터 엑셀 복사 (1행 + 웹 DB 자동 기록)
+              🚀 Step 2. 현재 데이터 엑셀 복사 (16열 A~P + 웹 DB 자동 기록)
             </button>
           </div>
         </div>

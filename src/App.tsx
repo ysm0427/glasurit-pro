@@ -7,6 +7,7 @@ import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, onSn
 import ClearMixer from './components/ClearMixer';
 import VisualGuide from './components/VisualGuide';
 import ExcelSyncModal from './components/ExcelSyncModal';
+import MonthlyLedgerModal, { LedgerEntry } from './components/MonthlyLedgerModal';
 import AdminPanel from './components/AdminPanel';
 // Firebase 설정 및 초기화
 const firebaseConfig = {
@@ -34,7 +35,7 @@ const PATCH_HISTORY = [
     version: "2026.12.07 V3.5",
     date: "2026.12.07",
     title: "V3.5 통합 마스터 업데이트 (스텔스 관리자 · 시편 브랜드 배지 · 클리어 엑셀 v16 연동 · 모듈화)",
-    details: "① 열쇠(🔒) 잠금 기반 관리자(73046640) 즉시 진입 및 일반 사용자 목록·로그 비공개 스텔스 모드 적용 ② 전체 작업자 목록·누적 횟수 유지 + 실시간 '🟢 실접속중' 배지(visibilitychange/pagehide) 병기 ③ 시편 게시판 브랜드별 실제 등록 수량 배지 표시 및 관리자/작성자 DB 영구 삭제 ④ '화면 ON' 제거 및 '프로 제작 과정' 버튼 상단 이동 ⑤ 클리어 코트 스마트 배합기 3종 프리셋·세부 합계 표기 및 엑셀 v16 클리어 사용량·금액·15시트 완성형 엑셀(.xlsx) 원클릭 다운로드 및 11열(A2:K2) 복사 연동 ⑥ 4개 핵심 컴포넌트 모듈화(ClearMixer, VisualGuide, ExcelSyncModal, AdminPanel)"
+    details: "① 3사(워터큐·스피스헥커·글라슈리트) 단일 active_users DB 통합 및 90초 하트비트(🟢 실접속중) 정밀 판정 ② 열쇠(🔒) 관리자(73046640) 스텔스 모드·단일 헤더 표기([총괄 관리자] 관리자)·작업자 개별 삭제 복구 ③ 지점별 팀 단톡방 자동 분리·관리자 지점 필터·닫기 버튼 가림 개선 ④ 안료/클리어 단가 전환 계산기 및 시편·배합 실시간 안료비·클리어비 자동 산출 ⑤ 완성형 엑셀 v16(A~P 16열·L/O열 #,##0 서식·차트 3종·결재란) 원클릭 다운로드 및 16열 1:1 복사 연동 ⑥ 검색 결과·시편 게시글(안료+클리어 포함) 클릭 시 백지화면 원천 차단"
   },
   {
     version: "V3.5",
@@ -417,6 +418,7 @@ interface BoardPost {
   id: number; brand: string; code: string; date: string; likes: number; views: number; author: string; spec: string;
   baseFormula: any[]; pearlFormula: any[]; isThreeCoat: boolean; images: string[]; deletedImages?: { url: string; deletedAt: number }[]; 
   isCandyCoat?: boolean; candyCode?: string; candyAdditive?: string; candyClear?: string; candyHardener?: string; candyThinner?: string;
+  vehicleNumber?: string; carModel?: string;
   isClearCoat?: boolean; clearCode?: string; clearWeight?: string; hardenerCode?: string; hardenerWeight?: string; thinnerCode?: string; thinnerWeight?: string;
 }
 
@@ -626,6 +628,12 @@ export default function App() {
     hitec: 160,
     glasurit: 0 // v16 확정: 글라슈리트 기본값 0원
   });
+  const [v16ClearUnitPrices, setV16ClearUnitPrices] = useState<{ main: number; sub1: number; sub2: number }>({
+    main: 20.3,
+    sub1: 27.1,
+    sub2: 30.2
+  });
+  const [activeClearPresetKey, setActiveClearPresetKey] = useState<'main' | 'sub1' | 'sub2'>('main');
   const isAuthFormValid = authForm.company.trim() !== '' && authForm.location.trim() !== '' && authForm.name.trim() !== '' && String(authForm.age).trim() !== '' && resolvedMainPaint !== '' && agreedTerms;
   
   const [isApproving, setIsApproving] = useState(false);
@@ -1358,7 +1366,17 @@ const handleCreatePost = async (e: React.FormEvent) => {
   
   const [isBoardOpen, setIsBoardOpen] = useState(false); 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false); 
-  const [isExcelModalOpen, setIsExcelModalOpen] = useState(false); 
+  const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
+  const [isLedgerPopupOpen, setIsLedgerPopupOpen] = useState(false);
+  const [ledgerActiveMonth, setLedgerActiveMonth] = useState<string>(() => `${new Date().getMonth() + 1}월`);
+  const [monthlyLedger, setMonthlyLedger] = useState<Record<string, LedgerEntry[]>>(() => {
+    try {
+      const raw = localStorage.getItem('glasurit_monthly_ledger_v16');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }); 
   const [viewingPost, setViewingPost] = useState<any>(null); 
   const [isEditingPost, setIsEditingPost] = useState(false);
   const [editPostForm, setEditPostForm] = useState({ brand: '', code: '', spec: '' });
@@ -1968,7 +1986,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
       const clearNumStr = Number.isInteger(rawClear) ? String(rawClear) : String(Number(rawClear.toFixed(1)));
       const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
       const pigmentCost = Math.round(rawPigment * unitPrice);
-      const clearCost = Math.round(rawClear * unitPrice);
+      const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
+      const clearCost = Math.round(rawClear * clearUnitPrice);
       const clearPresetName = !isClearCoatMode
         ? '미사용'
         : clearCode === '355S'
@@ -2028,6 +2047,11 @@ const handleCreatePost = async (e: React.FormEvent) => {
                   clearGrams: rawClear,
                   clearCost,
                   clearPresetName,
+                  baseFormula: JSON.parse(JSON.stringify(toners || [])),
+                  pearlFormula: JSON.parse(JSON.stringify(pearlToners || [])),
+                  isThreeCoat: isThreeCoatMode,
+                  images: [],
+                  deletedImages: [],
                   spec: `[차량 ${vehStr}] ${jobStr} · 안료 ${pigmentNumStr}g(${pigmentCost.toLocaleString()}원) / 클리어 ${clearNumStr}g(${clearCost.toLocaleString()}원)${noteStr !== '-' ? ' · ' + noteStr : ''}`,
                   author: adminNow ? '[총괄 관리자] 관리자' : `${authForm?.location || ''} ${workerStr}`.trim(),
                   branch: authForm?.location || '',
@@ -2039,6 +2063,61 @@ const handleCreatePost = async (e: React.FormEvent) => {
               });
           } catch (e) {}
       }
+  };
+
+  const handleOneClickLedgerAndCopy = async () => {
+      await handleDirectExcelCopy();
+      const parsedMonthNum = (() => {
+        const m = /^\d{4}-(\d{2})-\d{2}$/.exec(registrationDate || '');
+        if (m) return Math.min(12, Math.max(1, parseInt(m[1], 10)));
+        return new Date().getMonth() + 1;
+      })();
+      const monthKey = `${parsedMonthNum}월`;
+      const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+      const rawPigment = parseFloat(totalFinalWeight) || 0;
+      const rawClear = isClearCoatMode ? clearTotalGrams : 0;
+      const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
+      const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
+      const clearPresetName = !isClearCoatMode
+        ? '미사용'
+        : clearCode === '355S'
+        ? '크로맥스 (355S+7205)'
+        : clearCode === '8055'
+        ? '스피스헥커 1번 (8055)'
+        : clearCode === '8700'
+        ? '스피스헥커 2번 (8700)'
+        : clearCode || '메인 클리어';
+      const { jobType, panelCount } = detectJobTypeAndPanels(jobDescription);
+      const entry: LedgerEntry = {
+        id: 'led_' + Date.now(),
+        month: monthKey,
+        dateStr: formatKoreanDateWithDay(registrationDate),
+        vehStr: vehicleNumber.trim() || '미입력',
+        workerStr: adminNow ? '[총괄 관리자] 관리자' : (authForm?.name?.trim() || '작업자'),
+        carStr: carModel.trim() || '미입력',
+        codeStr: targetColorCode.trim() || '미지정',
+        jobStr: jobDescription.trim() || '미입력',
+        noteStr: specialNotes.trim() || '-',
+        jobType,
+        panelCount,
+        brandName: '글라슈리트',
+        pigmentGrams: Number(rawPigment.toFixed(1)),
+        pigmentCost: Math.round(rawPigment * unitPrice),
+        clearPresetName,
+        clearGrams: Number(rawClear.toFixed(1)),
+        clearCost: Math.round(rawClear * clearUnitPrice),
+        shareUrl: generateSyncUrl()
+      };
+      setMonthlyLedger((prev) => {
+        const next = {
+          ...prev,
+          [monthKey]: [entry, ...(Array.isArray(prev[monthKey]) ? prev[monthKey] : [])]
+        };
+        try { localStorage.setItem('glasurit_monthly_ledger_v16', JSON.stringify(next)); } catch {}
+        return next;
+      });
+      setLedgerActiveMonth(monthKey);
+      setIsLedgerPopupOpen(true);
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2102,7 +2181,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
           const rawClear = isClearCoatMode ? clearTotalGrams : 0;
           const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
           const pigmentCost = Math.round(rawPigment * unitPrice);
-          const clearCost = Math.round(rawClear * unitPrice);
+          const clearUnitPrice = v16ClearUnitPrices?.[activeClearPresetKey] ?? 20.3;
+          const clearCost = Math.round(rawClear * clearUnitPrice);
           const authorCompany = (typeof authForm !== 'undefined' && authForm?.company?.trim()) ? authForm.company.trim() : '소속';
           
           let myDeviceId = localStorage.getItem('glasurit_device_id');
@@ -2210,7 +2290,25 @@ const handleCreatePost = async (e: React.FormEvent) => {
   const restoreSnapshot = (snapshot: any) => { if (window.confirm("복원하시겠습니까?")) { setToners(JSON.parse(JSON.stringify(snapshot.base))); setPearlToners(JSON.parse(JSON.stringify(snapshot.pearl))); setIsThreeCoatMode(snapshot.isThreeCoat || false); setIsCandyCoatMode(snapshot.isCandyCoat || false); setCandyCode(snapshot.candyCode || ""); setCandyAdditive(snapshot.candyAdditive || "2.0"); setCandyClear(snapshot.candyClear || "100.0"); setCandyHardener(snapshot.candyHardener || "36.0"); setCandyThinner(snapshot.candyThinner || "6.0"); setIsClearCoatMode(snapshot.isClearCoat || false); setClearCode(snapshot.clearCode || "8055"); setClearWeight(snapshot.clearWeight || "100.0"); setHardenerCode(snapshot.hardenerCode || "3225"); setHardenerWeight(snapshot.hardenerWeight || "33.3"); setThinnerCode(snapshot.thinnerCode || "9034"); setThinnerWeight(snapshot.thinnerWeight || "13.3"); setIsClearAutoCalc(snapshot.isClearAutoCalc !== undefined ? snapshot.isClearAutoCalc : true); setClearRatioPreset(snapshot.clearRatioPreset || "3:1+10%"); setSelectedSnapshot(null); setIsSnapshotModalOpen(false); } };
   
   const handleSavePostEdit = () => { setBoardPosts(prev => prev.map(p => p.id === viewingPost.id ? { ...p, brand: editPostForm.brand, code: editPostForm.code, spec: editPostForm.spec } : p)); setViewingPost({ ...viewingPost, brand: editPostForm.brand, code: editPostForm.code, spec: editPostForm.spec }); setIsEditingPost(false); };
-  const handleOpenPost = (post: any) => { setViewingPost(post); setEditPostForm({ brand: post.brand, code: post.code, spec: post.spec }); setIsEditingPost(false); };
+  const handleOpenPost = (post: any) => {
+    try {
+      const safePost = {
+        ...post,
+        brand: post?.brand || post?.carModel || '미지정',
+        code: post?.code || '미지정',
+        spec: post?.spec || '',
+        baseFormula: Array.isArray(post?.baseFormula) ? post.baseFormula : (Array.isArray(post?.formula) ? post.formula : []),
+        pearlFormula: Array.isArray(post?.pearlFormula) ? post.pearlFormula : [],
+        images: Array.isArray(post?.images) ? post.images : [],
+        deletedImages: Array.isArray(post?.deletedImages) ? post.deletedImages : []
+      };
+      setViewingPost(safePost);
+      setEditPostForm({ brand: safePost.brand, code: safePost.code, spec: safePost.spec });
+      setIsEditingPost(false);
+    } catch (err) {
+      console.error('게시글 열기 오류:', err);
+    }
+  };
 
   const handleGoogleGlossarySearch = () => { const inputEl = document.getElementById('glossarySearchInput') as HTMLInputElement; const val = inputEl?.value?.trim(); if(!val) { alert("사전 검색창에 뜻이 궁금한 용어를 직접 입력하세요!"); return; } window.open(`https://www.google.com/search?q=글라슈리트+${val}+뜻`, '_blank'); };
 
@@ -2433,13 +2531,13 @@ const handleCreatePost = async (e: React.FormEvent) => {
             </button>
             <button
               onClick={() => {
-                if (hasUnreadUpdate) {
-                  try { localStorage.setItem('josek_seen_patch_version', PATCH_HISTORY[0].version); } catch {}
-                  setHasUnreadUpdate(false);
-                  setIsProcessOpen(true);
-                } else {
-                  window.location.reload();
-                }
+                try {
+                  localStorage.setItem('josek_seen_patch_version', PATCH_HISTORY[0].version);
+                  if ('caches' in window) {
+                    caches.keys().then((names) => names.forEach((n) => caches.delete(n))).catch(() => {});
+                  }
+                } catch {}
+                window.location.reload();
               }}
               className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors"
             >
@@ -2464,7 +2562,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
     {/* 접속 유지 상태 표시바 */}
     <div className="bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 px-3 py-1.5 rounded-lg font-bold flex items-center gap-2 shadow-inner">
       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-      <span>[{authForm.location || '지점'}] {authForm.name || '사용자'}님 접속 유지</span>
+      <span>{isAdminMode ? '[총괄 관리자] 관리자님 접속 유지' : `[${authForm.location || '지점'}] ${authForm.name || '사용자'}님 접속 유지`}</span>
       <span className="text-emerald-400 font-mono">⏱️ {formatTimer(sessionSeconds)}</span>
     </div>
   </div>
@@ -2488,7 +2586,8 @@ const handleCreatePost = async (e: React.FormEvent) => {
               <div><label className="block text-[11px] font-black text-slate-600 mb-1 ml-0.5">📌 특이사항 및 스펙 메모</label><input type="text" value={specialNotes} onChange={(e) => setSpecialNotes(e.target.value)} placeholder="직접 입력 (예: 이색 심함)" className="bg-yellow-50 border-yellow-400 border p-2.5 rounded text-sm font-bold w-full shadow-inner focus:outline-none focus:ring-2 focus:ring-yellow-400" /></div>
               
               <div className="flex w-full gap-2 mt-2">
-                <button onClick={() => setIsExcelModalOpen(true)} className="flex-[1.2] bg-green-600 text-white p-3 rounded text-xs font-black flex items-center justify-center hover:bg-green-700 shadow-sm"><FileSpreadsheet size={16} className="mr-1 hidden sm:block"/> 엑셀 복사</button>
+                <button type="button" onClick={() => setIsExcelModalOpen(true)} className="flex-1 bg-slate-800 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-slate-700 shadow-sm whitespace-nowrap"><FileSpreadsheet size={14} className="mr-1 hidden sm:block"/> 📊 엑셀 양식·단가 설정</button>
+                <button type="button" onClick={handleOneClickLedgerAndCopy} className="flex-1 bg-green-600 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-green-700 shadow-sm whitespace-nowrap">⚡ 원클릭 복사·장부 기록</button>
                 
                 <input type="file" ref={fileInputRef} onChange={handleImageUpload} accept="image/*" className="hidden" />
                 <button onClick={() => fileInputRef.current?.click()} className={`flex-[1.2] ${attachedImages.length > 0 ? 'bg-amber-600 hover:bg-amber-700' : 'bg-slate-700 hover:bg-slate-600'} text-white p-3 rounded text-xs font-black flex items-center justify-center shadow-sm`}>
@@ -2948,7 +3047,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                   {isUsersModalOpen && (
         <div className="fixed inset-0 bg-slate-900/80 z-[3000] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl w-[500px] max-w-full shadow-2xl flex flex-col overflow-hidden border border-slate-200 max-h-[80vh]">
-            <div className="p-4 bg-indigo-600 flex justify-between items-center text-white shrink-0">
+            <div className="p-4 pr-12 bg-indigo-600 flex justify-between items-center text-white shrink-0">
               <h3 className="font-bold flex items-center gap-2"><Users size={18} /> 접속 승인된 작업자 현황</h3>
               <div className="flex items-center gap-1.5">
                 <button 
@@ -3749,6 +3848,10 @@ const handleCreatePost = async (e: React.FormEvent) => {
         setV16PriceRows={setV16PriceRows}
         v16BrandUnitPrices={v16BrandUnitPrices}
         setV16BrandUnitPrices={setV16BrandUnitPrices}
+        v16ClearUnitPrices={v16ClearUnitPrices}
+        setV16ClearUnitPrices={setV16ClearUnitPrices}
+        activeClearPresetKey={activeClearPresetKey}
+        setActiveClearPresetKey={setActiveClearPresetKey}
         detectJobTypeAndPanels={detectJobTypeAndPanels}
         onSendSettlementEmail={handleSendSettlementEmail}
         onCopyExcelTemplate={handleCopyExcelTemplate}
@@ -3757,6 +3860,27 @@ const handleCreatePost = async (e: React.FormEvent) => {
           setIsExcelModalOpen(false);
           setIsBoardOpen(true);
           handleOpenPost(post);
+        }}
+      />
+      <MonthlyLedgerModal
+        isOpen={isLedgerPopupOpen}
+        onClose={() => setIsLedgerPopupOpen(false)}
+        activeMonth={ledgerActiveMonth}
+        setActiveMonth={setLedgerActiveMonth}
+        ledger={monthlyLedger}
+        onDeleteEntry={(m, id) => {
+          setMonthlyLedger((prev) => {
+            const next = { ...prev, [m]: (prev[m] || []).filter((r) => r.id !== id) };
+            try { localStorage.setItem('glasurit_monthly_ledger_v16', JSON.stringify(next)); } catch {}
+            return next;
+          });
+        }}
+        onClearMonth={(m) => {
+          setMonthlyLedger((prev) => {
+            const next = { ...prev, [m]: [] };
+            try { localStorage.setItem('glasurit_monthly_ledger_v16', JSON.stringify(next)); } catch {}
+            return next;
+          });
         }}
       />
 
@@ -4046,7 +4170,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                 </div>
                 <div className="flex gap-2 flex-1 max-w-md">
                     <div className="relative flex-1">
-                        <input type="text" value={boardSearch} onChange={e=>setBoardSearch(e.target.value)} placeholder="브랜드, 컬러코드, 특이사항 동시 검색" className="w-full bg-slate-50 border border-slate-300 text-sm px-3 py-1.5 rounded-lg pl-9 focus:outline-none focus:border-emerald-500 shadow-sm" />
+                        <input type="text" value={boardSearch} onChange={e=>setBoardSearch(e.target.value)} placeholder="차량번호, 컬러코드, 차종, 작업내용 검색" className="w-full bg-slate-50 border border-slate-300 text-sm px-3 py-1.5 rounded-lg pl-9 focus:outline-none focus:border-emerald-500 shadow-sm" />
                         <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
                     </div>
                     <button onClick={saveToBoard} className="bg-emerald-600 text-white px-4 py-1.5 rounded-lg font-bold text-xs shadow-md hover:bg-emerald-700 transition-colors shrink-0 whitespace-nowrap flex items-center gap-1"><Plus size={14}/> 현재 배합 등록</button>
@@ -4058,7 +4182,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                     const passBrandFilter = boardBrandFilter === '전체' || p.brand === boardBrandFilter || getPostPaintBrand(p) === boardBrandFilter;
                     const searchLower = boardSearch.toLowerCase();
                     const pBrand = getPostPaintBrand(p).toLowerCase();
-                    const passSearch = pBrand.includes(searchLower) || p.brand.toLowerCase().includes(searchLower) || p.code.toLowerCase().includes(searchLower) || p.spec.toLowerCase().includes(searchLower);
+                    const passSearch = !searchLower || pBrand.includes(searchLower) || String(p.vehicleNumber || '').toLowerCase().includes(searchLower) || String(p.carModel || '').toLowerCase().includes(searchLower) || String(p.brand || '').toLowerCase().includes(searchLower) || String(p.code || '').toLowerCase().includes(searchLower) || String(p.spec || '').toLowerCase().includes(searchLower) || String(p.author || '').toLowerCase().includes(searchLower);
                     return passBrandFilter && passSearch;
                 }).map(post => (
                     <div key={post.id} onClick={() => handleOpenPost(post)} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group flex flex-col gap-2">
@@ -4154,9 +4278,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
                         </>
                     )}
 
-                    {viewingPost.images && viewingPost.images.length > 0 && (
+                    {Array.isArray(viewingPost?.images) && viewingPost.images.length > 0 && (
                         <div className="flex flex-col gap-3 mt-4">
-                            {viewingPost.images.map((imgUrl: string, imgIdx: number) => (
+                            {(Array.isArray(viewingPost?.images) ? viewingPost.images : []).map((imgUrl: string, imgIdx: number) => (
                                 <div key={imgIdx} className="w-full bg-slate-100 rounded-xl overflow-hidden border border-slate-300 shadow-inner flex flex-col">
                                     <div className="flex justify-between items-center bg-slate-800 p-2">
                                         <span className="text-white text-xs font-bold pl-2">📷 첨부된 사진 {imgIdx + 1}</span>
@@ -4197,14 +4321,14 @@ const handleCreatePost = async (e: React.FormEvent) => {
                         <div className="flex-1">
                             <h4 className="text-sm font-black text-slate-800 mb-2 flex items-center gap-1"><Sliders size={14} className="text-blue-500"/> 베이스 코트 배합</h4>
                             <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
-                                {viewingPost.baseFormula.map((t:any, i:number) => (<div key={i} className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0 last:pb-0"><span className="font-bold text-slate-700">{t.code}</span><span className="text-blue-600 font-black text-sm">{t.adjustedWeight}g</span></div>))}
+                                {(Array.isArray(viewingPost?.baseFormula) ? viewingPost.baseFormula : []).map((t:any, i:number) => (<div key={i} className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0 last:pb-0"><span className="font-bold text-slate-700">{t.code}</span><span className="text-blue-600 font-black text-sm">{t.adjustedWeight}g</span></div>))}
                             </div>
                         </div>
                         {viewingPost.isThreeCoat && (
                             <div className="flex-1">
                                 <h4 className="text-sm font-black text-slate-800 mb-2 flex items-center gap-1"><Zap size={14} className="text-purple-500"/> 펄 코트 배합</h4>
                                 <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
-                                    {viewingPost.pearlFormula.map((t:any, i:number) => (<div key={i} className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0 last:pb-0"><span className="font-bold text-slate-700">{t.code}</span><span className="text-purple-600 font-black text-sm">{t.adjustedWeight}g</span></div>))}
+                                    {(Array.isArray(viewingPost?.pearlFormula) ? viewingPost.pearlFormula : []).map((t:any, i:number) => (<div key={i} className="flex justify-between items-center border-b border-slate-100 pb-2 last:border-0 last:pb-0"><span className="font-bold text-slate-700">{t.code}</span><span className="text-purple-600 font-black text-sm">{t.adjustedWeight}g</span></div>))}
                                 </div>
                             </div>
                         )}
