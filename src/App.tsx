@@ -4271,7 +4271,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
                                 </div>
                                 <div className="flex flex-col items-end gap-2">
                                    <span className="text-xs text-slate-500 font-medium">{viewingPost.date}</span>
-                                   <button onClick={() => setIsEditingPost(true)} className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-[10px] font-black flex items-center gap-1 transition-colors shadow-sm border border-slate-200"><Edit3 size={12}/> 내용 수정</button>
+{(isAdminMode || ((viewingPost as any).authorDeviceId && (viewingPost as any).authorDeviceId === localStorage.getItem('glasurit_device_id')) || (!(viewingPost as any).authorDeviceId && authForm?.name && authForm.name !== '현장작업자' && viewingPost.author === (authForm.location + ' ' + authForm.name))) && (
+  <button onClick={() => setIsEditingPost(true)} className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-[10px] font-black flex items-center gap-1 transition-colors shadow-sm border border-slate-200"><Edit3 size={12}/> 내용 수정</button>
+)}
                                 </div>
                             </div>
                             <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg text-sm font-bold text-slate-700 break-keep mt-3">{viewingPost.spec}</div>
@@ -4284,9 +4286,11 @@ const handleCreatePost = async (e: React.FormEvent) => {
                                 <div key={imgIdx} className="w-full bg-slate-100 rounded-xl overflow-hidden border border-slate-300 shadow-inner flex flex-col">
                                     <div className="flex justify-between items-center bg-slate-800 p-2">
                                         <span className="text-white text-xs font-bold pl-2">📷 첨부된 사진 {imgIdx + 1}</span>
-                                        <button onClick={() => handleDeletePostImage(viewingPost.id, imgIdx)} className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs font-bold transition-colors flex items-center gap-1">
-                                            <Trash2 size={12}/> 삭제 (휴지통)
-                                        </button>
+{(isAdminMode || ((viewingPost as any).authorDeviceId && (viewingPost as any).authorDeviceId === localStorage.getItem('glasurit_device_id')) || (!(viewingPost as any).authorDeviceId && authForm?.name && authForm.name !== '현장작업자' && viewingPost.author === (authForm.location + ' ' + authForm.name))) && (
+  <button onClick={() => handleDeletePostImage(viewingPost.id, imgIdx)} className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs font-bold transition-colors flex items-center gap-1">
+    <Trash2 size={12}/> 삭제 (휴지통)
+  </button>
+)}
                                     </div>
                                     <img src={imgUrl} alt={`시편 확대 사진 ${imgIdx + 1}`} className="w-full h-auto object-contain max-h-64 bg-black/5 cursor-pointer" onClick={() => setPreviewModalImage(imgUrl)} />
                                 </div>
@@ -4682,12 +4686,12 @@ const handleCreatePost = async (e: React.FormEvent) => {
 {/* 🚨 실시간 현장 톡방 채팅 UI 모달 🚨 */}
       {isChatOpen && (
         <div className="fixed inset-0 bg-slate-900/80 z-[4000] flex justify-end animate-in fade-in">
-          <div className="bg-white w-full sm:w-[400px] h-full shadow-2xl flex flex-col slide-in-from-right-full duration-300">
-            <div className="p-4 bg-blue-600 flex justify-between items-center text-white shrink-0">
-              <h3 className="font-bold flex items-center gap-2"><MessageSquare size={18}/> 현장 실시간 톡방</h3>
-              <div className="flex items-center gap-1.5">
-                <div className="px-4 py-2 border-b bg-indigo-50 border-indigo-200 text-indigo-800 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
-              <span>📍 지점: {isAdminMode ? (adminChatBranchFilter === 'ALL' ? '전체 지점 (관리자)' : adminChatBranchFilter) : (authForm?.location?.trim() || '전체 지점')}</span>
+<div className="bg-white w-full sm:w-[380px] max-w-[100vw] h-full shadow-2xl flex flex-col slide-in-from-right-full duration-300">
+            <div className="px-3 py-2.5 bg-blue-600 flex justify-between items-center gap-1.5 text-white shrink-0">
+              <h3 className="font-bold flex items-center gap-1 text-sm whitespace-nowrap shrink-0"><MessageSquare size={16}/> 톡방</h3>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <div className="px-2 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 flex items-center gap-1 text-[11px] font-bold truncate">
+                  <span className="truncate">📍 {isAdminMode ? (adminChatBranchFilter === 'ALL' ? '전체' : adminChatBranchFilter) : (authForm?.location?.trim() || '전체')}</span>
               {isAdminMode && (
                 <select
                   value={adminChatBranchFilter}
@@ -4765,7 +4769,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                     setIsChatOpen(false);
                     setSelectedChatIds([]);
                   }}
-                  className="hover:bg-blue-700 p-1.5 rounded-full transition-colors"
+              className="bg-black/30 hover:bg-blue-700 text-white w-8 h-8 flex items-center justify-center rounded-full transition-colors shrink-0 mr-1"
                 >
                   <X size={16}/>
                 </button>
