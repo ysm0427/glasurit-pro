@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Sliders, Trash2, Plus, X, Maximize, Beaker, Sun, Target, Edit3, CheckCircle, MessageSquare, Send, Save, RefreshCw, Camera, AlertTriangle, Image as ImageIcon, Cloud, Layers, ChevronDown, ChevronUp, BookOpen, Share2, Zap, Search, FileSpreadsheet, History, Mail, Code, Calendar, Eye, ThumbsUp, QrCode, Smartphone, Monitor, Link, Check, Users, Lock, ShieldCheck, Briefcase, MapPin, UserCheck, Hash, ChevronLeft, ChevronRight, Loader2, Copy, Calculator, LogOut, Crown, BarChart3, Printer, HelpCircle, Activity, Shield, Palette } from 'lucide-react';
 import { TONER_DB, shortcuts, PEARL_LEVELS, OEM_COLORS } from './tonerDB';
 import { initializeApp } from "firebase/app";
-import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, onSnapshot, getDoc, serverTimestamp } from "firebase/firestore";
 import ClearMixer from './components/ClearMixer';
 import VisualGuide from './components/VisualGuide';
 import ExcelSyncModal from './components/ExcelSyncModal';
@@ -762,10 +762,10 @@ export default function App() {
     }
     setAdminPwError('');
     const adminProfile = {
-      company: authForm.company?.trim() || '본사 관리',
-      location: authForm.location?.trim() || '관리자실',
-      name: authForm.name?.trim() || '총괄관리자',
-      age: authForm.age || '40',
+      company: '본사 관리',
+      location: '총괄 관리자',
+      name: '관리자',
+      age: '40',
       role: '관리자',
       mainPaint: resolvedMainPaint || '글라슈리트',
       photo: authForm.photo || ''
@@ -1030,7 +1030,9 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       isCurrentlyActive = active;
       try {
         await setDoc(myDocRef, {
+          isOnline: active,
           isActive: active,
+          lastActive: serverTimestamp(),
           ...(active ? { lastActiveAt: Date.now() } : { lastInactiveAt: Date.now() })
         }, { merge: true });
       } catch (e) {}
@@ -1095,7 +1097,9 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
         device: deviceType,
         ...(publicIp ? { ip: publicIp } : {}),
         isAdmin: adminFlag,
+        isOnline: document.visibilityState !== 'hidden' || deviceType === 'PC',
         isActive: document.visibilityState !== 'hidden' || deviceType === 'PC',
+        lastActive: serverTimestamp(),
         lastActiveAt: nowMs,
         loginCount: nextLoginCount,
         ...(updateLastLogin || !existingSnap?.data()?.lastLoginKor ? { lastLoginAt: nowMs, lastLoginKor: nowKor } : {}),
@@ -1143,7 +1147,11 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
         const d = docItem.data();
         const dev = d.device || 'PC';
         const isMobOrPad = dev === '모바일' || dev === '패드' || dev === 'Mobile';
-        const activeNow = d.isActive !== false && (Date.now() - Number(d.lastActiveAt || d.connectedAt || 0) <= 90000);
+        const rawLastActive = d.lastActive && typeof d.lastActive.toMillis === 'function'
+          ? d.lastActive.toMillis()
+          : Number(d.lastActive || d.lastActiveAt || d.connectedAt || 0);
+        const onlineFlag = d.isOnline !== undefined ? d.isOnline === true : d.isActive !== false;
+        const activeNow = onlineFlag && (Date.now() - rawLastActive <= 90000);
         return {
           id: docItem.id,
           brand: d.brand || d.company || '미입력',
@@ -1245,9 +1253,10 @@ const handleSendChatMessage = async (e: React.FormEvent) => {
   if (!chatInput || !chatInput.trim()) return;
 
   try {
-    const senderName = (typeof authForm !== 'undefined' && authForm?.name) ? authForm.name : '현장 작업자';
-    const senderRole = (typeof authForm !== 'undefined' && authForm?.role) ? authForm.role : '작업자';
-    const senderLocation = (typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점';
+    const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+    const senderName = adminNow ? '관리자' : ((typeof authForm !== 'undefined' && authForm?.name) ? authForm.name : '현장 작업자');
+    const senderRole = adminNow ? '관리자' : ((typeof authForm !== 'undefined' && authForm?.role) ? authForm.role : '작업자');
+    const senderLocation = adminNow ? '[총괄 관리자]' : ((typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점');
 
 await addDoc(collection(db, "chat_messages"), {
         sender: `${senderLocation} ${senderName}`,
@@ -1271,8 +1280,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
   }
 
   try {
-    const authorName = (typeof authForm !== 'undefined' && authForm?.name) ? authForm.name : '현장 작업자';
-    const authorLocation = (typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점';
+    const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+    const authorName = adminNow ? '관리자' : ((typeof authForm !== 'undefined' && authForm?.name) ? authForm.name : '현장 작업자');
+    const authorLocation = adminNow ? '[총괄 관리자]' : ((typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점');
     const colorCodeVal = '일반';
 
     await addDoc(collection(db, "community_posts"), {
@@ -1943,9 +1953,11 @@ const handleCreatePost = async (e: React.FormEvent) => {
 
   const handleDirectExcelCopy = async () => {
       const brandName = '글라슈리트';
+      const shareUrl = generateSyncUrl();
       const dateStr = formatKoreanDateWithDay(registrationDate);
       const vehStr = vehicleNumber.trim() || '미입력';
-      const workerStr = authForm?.name?.trim() || '작업자';
+      const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+      const workerStr = adminNow ? '[총괄 관리자] 관리자' : (authForm?.name?.trim() || '작업자');
       const carStr = carModel.trim() || '미입력';
       const codeStr = targetColorCode.trim() || '미지정';
       const jobStr = jobDescription.trim() || '미입력';
@@ -1954,7 +1966,22 @@ const handleCreatePost = async (e: React.FormEvent) => {
       const pigmentNumStr = Number.isInteger(rawPigment) ? String(rawPigment) : String(Number(rawPigment.toFixed(1)));
       const rawClear = isClearCoatMode ? clearTotalGrams : 0;
       const clearNumStr = Number.isInteger(rawClear) ? String(rawClear) : String(Number(rawClear.toFixed(1)));
-      const shareUrl = generateSyncUrl();
+      const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
+      const pigmentCost = Math.round(rawPigment * unitPrice);
+      const clearCost = Math.round(rawClear * unitPrice);
+      const clearPresetName = !isClearCoatMode
+        ? '미사용'
+        : clearCode === '355S'
+        ? '크로맥스 (355S+7205)'
+        : clearCode === '8055'
+        ? '스피스헥커 1번 (8055)'
+        : clearCode === '8700'
+        ? '스피스헥커 2번 (8700)'
+        : '메인 클리어';
+
+      const hFormula = '=IF(INDIRECT("F"&ROW())="","",IF(ISNUMBER(SEARCH("시편",INDIRECT("F"&ROW()))),"시편",IF(AND(ISNUMBER(SEARCH("수리",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("교환",INDIRECT("F"&ROW())))),"수리+교환",IF(ISNUMBER(SEARCH("교환",INDIRECT("F"&ROW()))),"교환","수리"))))';
+      const iFormula = '=IF(INDIRECT("F"&ROW())="","",MAX(1,IF(ISNUMBER(SEARCH("앞범퍼",INDIRECT("F"&ROW()))),1,0)+IF(OR(ISNUMBER(SEARCH("뒤범퍼",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("뒷범퍼",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("본네트",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("본넷",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("후드",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("운전석 앞휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 앞휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조주석 앞휀다",INDIRECT("F"&ROW())))),IF(ISNUMBER(SEARCH("운전석 앞휀다",INDIRECT("F"&ROW()))),1,0)+IF(OR(ISNUMBER(SEARCH("조수석 앞휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조주석 앞휀다",INDIRECT("F"&ROW())))),1,0),IF(ISNUMBER(SEARCH("앞휀다",INDIRECT("F"&ROW()))),1,0))+IF(OR(ISNUMBER(SEARCH("운전석 앞도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 앞도어",INDIRECT("F"&ROW())))),IF(ISNUMBER(SEARCH("운전석 앞도어",INDIRECT("F"&ROW()))),1,0)+IF(ISNUMBER(SEARCH("조수석 앞도어",INDIRECT("F"&ROW()))),1,0),IF(ISNUMBER(SEARCH("앞도어",INDIRECT("F"&ROW()))),1,0))+IF(OR(ISNUMBER(SEARCH("운전석 뒤도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒷도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒤도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒷도어",INDIRECT("F"&ROW())))),IF(OR(ISNUMBER(SEARCH("운전석 뒤도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒷도어",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("조수석 뒤도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒷도어",INDIRECT("F"&ROW())))),1,0),IF(OR(ISNUMBER(SEARCH("뒤도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("뒷도어",INDIRECT("F"&ROW())))),1,0))+IF(OR(ISNUMBER(SEARCH("운전석 뒤휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒤헨다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒷휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒤휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒤헨다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒷휀다",INDIRECT("F"&ROW())))),IF(OR(ISNUMBER(SEARCH("운전석 뒤휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒤헨다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("운전석 뒷휀다",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("조수석 뒤휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒤헨다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("조수석 뒷휀다",INDIRECT("F"&ROW())))),1,0),IF(OR(ISNUMBER(SEARCH("뒤휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("뒷휀다",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("뒤헨다",INDIRECT("F"&ROW())))),1,0))+IF(OR(ISNUMBER(SEARCH("백도어",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("트렁크",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("루프",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("천장",INDIRECT("F"&ROW())))),1,0)+IF(OR(ISNUMBER(SEARCH("사이드",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("스텝",INDIRECT("F"&ROW()))),ISNUMBER(SEARCH("스테프",INDIRECT("F"&ROW())))),1,0)))';
+      const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
       const tdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;';
       const numTdStyle = 'border:1px solid #cbd5e1;padding:4px 8px;text-align:right;mso-number-format:"#,##0.##";';
@@ -1967,27 +1994,25 @@ const handleCreatePost = async (e: React.FormEvent) => {
           `<td style="${tdStyle}text-align:center;">${codeStr}</td>` +
           `<td style="${tdStyle}">${jobStr}</td>` +
           `<td style="${tdStyle}">${noteStr}</td>` +
+          `<td style="${tdStyle}text-align:center;">${escHtml(hFormula)}</td>` +
+          `<td style="${tdStyle}text-align:center;">${escHtml(iFormula)}</td>` +
           `<td style="${tdStyle}text-align:center;font-weight:bold;">${brandName}</td>` +
           `<td style="${numTdStyle}">${pigmentNumStr}</td>` +
+          `<td style="${numTdStyle}">${pigmentCost}</td>` +
+          `<td style="${tdStyle}text-align:center;">${clearPresetName}</td>` +
           `<td style="${numTdStyle}">${clearNumStr}</td>` +
+          `<td style="${numTdStyle}">${clearCost}</td>` +
           `<td style="${tdStyle}text-align:center;"><a href="${shareUrl}" style="color:#2563eb;font-weight:bold;text-decoration:underline;">[${brandName} 배합 보기]</a></td>` +
           `</tr></table>`;
 
       const plainText = [
-          dateStr,
-          vehStr,
-          workerStr,
-          carStr,
-          codeStr,
-          jobStr,
-          noteStr,
-          brandName,
-          pigmentNumStr,
-          clearNumStr,
+          dateStr, vehStr, workerStr, carStr, codeStr, jobStr, noteStr,
+          hFormula, iFormula, brandName, pigmentNumStr, String(pigmentCost),
+          clearPresetName, clearNumStr, String(clearCost),
           `=HYPERLINK("${shareUrl}", "[${brandName} 배합 보기]")`
       ].join('\t');
 
-      copyRichExcelToClipboard(htmlText, plainText, `✅ [${brandName}] 엑셀 v16 11열(A2:K2) 데이터가 복사되었습니다! (안료 ${pigmentNumStr}g / 클리어 ${clearNumStr}g)\n엑셀 A2 셀(또는 빈 줄 A열)에 붙여넣기(Ctrl+V) 하세요.`);
+      copyRichExcelToClipboard(htmlText, plainText, `✅ [${brandName}] 엑셀 v16 15열(A~O열) + 배합보기(P열) 데이터가 복사되었습니다!\n(안료 ${pigmentNumStr}g · ${pigmentCost.toLocaleString()}원 / 클리어 ${clearNumStr}g · ${clearCost.toLocaleString()}원)\n엑셀 11행 이후 빈 줄 A열에 붙여넣기(Ctrl+V) 하세요.`);
 
       if (vehicleNumber.trim() || targetColorCode.trim()) {
           try {
@@ -1998,25 +2023,24 @@ const handleCreatePost = async (e: React.FormEvent) => {
                   code: codeStr,
                   vehicleNumber: vehStr,
                   carModel: carStr,
-                  spec: `[차량 ${vehStr}] ${jobStr} · 안료 ${pigmentNumStr}g / 클리어 ${clearNumStr}g${noteStr !== '-' ? ' · ' + noteStr : ''}`,
-                  author: `${authForm?.location || ''} ${workerStr}`.trim(),
+                  pigmentGrams: rawPigment,
+                  pigmentCost,
+                  clearGrams: rawClear,
+                  clearCost,
+                  clearPresetName,
+                  spec: `[차량 ${vehStr}] ${jobStr} · 안료 ${pigmentNumStr}g(${pigmentCost.toLocaleString()}원) / 클리어 ${clearNumStr}g(${clearCost.toLocaleString()}원)${noteStr !== '-' ? ' · ' + noteStr : ''}`,
+                  author: adminNow ? '[총괄 관리자] 관리자' : `${authForm?.location || ''} ${workerStr}`.trim(),
                   branch: authForm?.location || '',
                   authorDeviceId: myDeviceId,
                   date: new Date().toLocaleDateString('ko-KR'),
                   createdAt: Date.now(),
                   views: 1,
-                  likes: 0,
-                  toners: JSON.parse(JSON.stringify(toners)),
-                  pearlToners: JSON.parse(JSON.stringify(pearlToners)),
-                  isThreeCoat: isThreeCoatMode,
-                  pigmentWeight: pigmentNumStr,
-                  clearWeight: clearNumStr
+                  likes: 0
               });
           } catch (e) {}
       }
-      setIsExcelModalOpen(false);
   };
-  
+
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (file) {
@@ -2071,8 +2095,14 @@ const handleCreatePost = async (e: React.FormEvent) => {
           const now = new Date(); 
           const timeFormatted = `${registrationDate} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
           
-          const authorName = (typeof authForm !== 'undefined' && authForm?.name?.trim()) ? authForm.name.trim() : '현장 작업자';
-          const authorLocation = (typeof authForm !== 'undefined' && authForm?.location?.trim()) ? authForm.location.trim() : '지점';
+          const adminNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+          const authorName = adminNow ? '관리자' : ((typeof authForm !== 'undefined' && authForm?.name?.trim()) ? authForm.name.trim() : '현장 작업자');
+          const authorLocation = adminNow ? '[총괄 관리자]' : ((typeof authForm !== 'undefined' && authForm?.location?.trim()) ? authForm.location.trim() : '지점');
+          const rawPigment = parseFloat(totalFinalWeight) || 0;
+          const rawClear = isClearCoatMode ? clearTotalGrams : 0;
+          const unitPrice = v16BrandUnitPrices['glasurit'] || 0;
+          const pigmentCost = Math.round(rawPigment * unitPrice);
+          const clearCost = Math.round(rawClear * unitPrice);
           const authorCompany = (typeof authForm !== 'undefined' && authForm?.company?.trim()) ? authForm.company.trim() : '소속';
           
           let myDeviceId = localStorage.getItem('glasurit_device_id');
@@ -2094,6 +2124,10 @@ const handleCreatePost = async (e: React.FormEvent) => {
           branch: authorLocation,
               authorCompany: authorCompany,
               authorDeviceId: myDeviceId,
+              pigmentGrams: rawPigment,
+              pigmentCost,
+              clearGrams: rawClear,
+              clearCost,
               spec: specialNotes || '특이사항 없음', 
               baseFormula: JSON.parse(JSON.stringify(toners)), 
               pearlFormula: JSON.parse(JSON.stringify(pearlToners)), 
@@ -2382,7 +2416,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               </button>
             {isAdminMode && (
               <button type="button" onClick={() => setIsAdminModalOpen(true)} className="bg-amber-500 hover:bg-amber-600 text-slate-950 px-3 py-2 rounded-lg text-xs font-black flex items-center justify-center gap-1 shadow transition-colors">
-                <Shield size={13}/> 관리자
+                <Shield size={13}/> [총괄 관리자] 관리자
               </button>
             )}
             <button onClick={() => setIsUsersModalOpen(true)} className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors">
@@ -4044,6 +4078,12 @@ const handleCreatePost = async (e: React.FormEvent) => {
                             </div>
                         </div>
                         <p className="text-sm text-slate-600 font-bold mb-1 break-keep mt-1">{post.spec}</p>
+                        {((post as any).pigmentCost !== undefined || (post as any).clearCost !== undefined) && (
+                            <div className="mt-1 mb-1.5 inline-flex flex-wrap items-center gap-2 bg-teal-50 border border-teal-200 text-teal-900 text-[11px] font-bold px-2.5 py-1 rounded-lg">
+                                <span>🎨 안료 {(post as any).pigmentGrams || 0}g (<b>{Number((post as any).pigmentCost || 0).toLocaleString()}원</b>)</span>
+                                <span>✨ 클리어 {(post as any).clearGrams || 0}g (<b>{Number((post as any).clearCost || 0).toLocaleString()}원</b>)</span>
+                            </div>
+                        )}
                         
                         {post.images && post.images.length > 0 && (
                             <div className="mb-2 flex flex-wrap gap-1.5 mt-2">

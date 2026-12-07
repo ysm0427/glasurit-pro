@@ -202,7 +202,7 @@ export default function ExcelSyncModal({
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
                 <b>3단계 · 엑셀에 붙여넣기 (Ctrl+V):</b>{' '}
-                <code>차량입고현황_통합관리_2027년_v16.xlsx</code> 1월~12월 시트의 A2:K2(또는 빈 줄 A열)에 붙여넣으면 L~P열 수식과 합계가 자동 반영됩니다.
+                <code>차량입고현황_통합관리_2027년_v16.xlsx</code> 1월~12월 시트의 11행 이후 빈 줄 A열에 붙여넣으면 H·I열 자동 수식(작업유형·판수)을 보존하면서 A~O열(15열)+P열(배합보기)이 정확히 1:1 입력됩니다.
               </div>
               <div className="bg-white p-2.5 rounded-lg border border-green-100">
                 <b>4단계 · 차트 확인 & 한 장 인쇄:</b> 월별 추세와 총 판수를 보고 위{' '}
@@ -210,7 +210,7 @@ export default function ExcelSyncModal({
               </div>
             </div>
             <p className="text-[11px] text-green-800 font-bold mt-2">
-              ※ 출력 열 순서 (A2:K2, 11열): 등록날짜 · 차량번호 · 작업자 · 브랜드/차종 · 컬러코드 · 작업내용 · 특이사항 · 도료브랜드 · 안료(g) · 클리어(g) · 배합보기
+              ※ 출력 열 순서 (A~O열 15열 + P열 배합보기): 등록날짜 · 차량번호 · 작업자 · 차종 · 컬러코드 · 작업내용 · 특이사항 · 작업유형(수식) · 판수(수식) · 도료브랜드 · 안료(g) · 안료비 · 클리어종류 · 클리어(g) · 클리어비 · 배합보기(P열)
             </p>
           </div>
 
@@ -384,7 +384,23 @@ export default function ExcelSyncModal({
           <div className="flex flex-col sm:flex-row gap-2 no-print">
             <button
               type="button"
-              onClick={() => downloadExcelV16Workbook({ v16BrandUnitPrices, v16PriceRows })}
+              onClick={async () => {
+                try {
+                  const res = await fetch('/차량입고현황_통합관리_2027년_v16.xlsx');
+                  if (!res.ok) throw new Error('fetch failed');
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = '차량입고현황_통합관리_2027년_v16.xlsx';
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  downloadExcelV16Workbook({ v16BrandUnitPrices, v16PriceRows });
+                }
+              }}
               className="flex-1 bg-slate-800 text-white py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:bg-slate-700 transition-colors flex items-center justify-center gap-1.5"
             >
               <Download size={15} /> Step 1. 기본 엑셀 양식(.xlsx) 다운로드
