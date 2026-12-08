@@ -1159,7 +1159,7 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
           ? d.lastActive.toMillis()
           : Number(d.lastActive || d.lastActiveAt || d.connectedAt || 0);
         const onlineFlag = d.isOnline !== undefined ? d.isOnline === true : d.isActive !== false;
-const activeNow = onlineFlag && (Date.now() - rawLastActive <= 90000);
+        const activeNow = onlineFlag && (Date.now() - rawLastActive <= 90000);
         return {
           id: docItem.id,
           brand: d.brand || d.company || '미입력',
@@ -1181,13 +1181,13 @@ const activeNow = onlineFlag && (Date.now() - rawLastActive <= 90000);
       });
 
       
-const myBranch = (authForm?.location || '').trim();
-      const isAdminCheck = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+
+      const myBranch = (authForm?.location || '').trim();
       const visibleUsers = allDocs.filter(u => {
-        if (u.isAdmin && !isAdminCheck) return false;
-        if (!isAdminCheck && myBranch && u.branch && u.branch !== '미입력' && u.branch !== myBranch) return false;
+        if (!u.isActive) return false;
         return true;
       });
+
       const userMap = new Map();
       visibleUsers.forEach(u => {
         const key = `${u.branch}_${u.name}`;
@@ -1367,6 +1367,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
   const [isBoardOpen, setIsBoardOpen] = useState(false); 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false); 
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
+  const [isExcelPwModalOpen, setIsExcelPwModalOpen] = useState(false);
+  const [excelPwInput, setExcelPwInput] = useState('');
+  const [excelPwError, setExcelPwError] = useState('');
   const [isLedgerPopupOpen, setIsLedgerPopupOpen] = useState(false);
   const [ledgerActiveMonth, setLedgerActiveMonth] = useState<string>(() => `${new Date().getMonth() + 1}월`);
   const [monthlyLedger, setMonthlyLedger] = useState<Record<string, LedgerEntry[]>>(() => {
@@ -2586,7 +2589,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               <div><label className="block text-[11px] font-black text-slate-600 mb-1 ml-0.5">📌 특이사항 및 스펙 메모</label><input type="text" value={specialNotes} onChange={(e) => setSpecialNotes(e.target.value)} placeholder="직접 입력 (예: 이색 심함)" className="bg-yellow-50 border-yellow-400 border p-2.5 rounded text-sm font-bold w-full shadow-inner focus:outline-none focus:ring-2 focus:ring-yellow-400" /></div>
               
               <div className="flex w-full gap-2 mt-2">
-                <button type="button" onClick={() => setIsExcelModalOpen(true)} className="flex-1 bg-slate-800 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-slate-700 shadow-sm whitespace-nowrap"><FileSpreadsheet size={14} className="mr-1 hidden sm:block"/> 📊 엑셀 양식·단가 설정</button>
+                <button type="button" onClick={() => { setExcelPwInput(''); setExcelPwError(''); setIsExcelPwModalOpen(true); }} className="flex-1 bg-slate-800 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-slate-700 shadow-sm whitespace-nowrap"><Lock size={14} className="mr-1 hidden sm:block"/> 🔒 엑셀 양식·단가 설정</button>
                 <button type="button" onClick={handleOneClickLedgerAndCopy} className="flex-1 bg-green-600 text-white p-2.5 sm:p-3 rounded text-[11px] sm:text-xs font-black flex items-center justify-center hover:bg-green-700 shadow-sm whitespace-nowrap">⚡ 데이터 자동 등록</button>
                 
                 <input type="file" ref={fileInputRef} onChange={handleImageUpload} accept="image/*" className="hidden" />
@@ -3831,6 +3834,75 @@ const handleCreatePost = async (e: React.FormEvent) => {
         </div>
       )}
 
+      {isExcelPwModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/80 z-[1300] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (excelPwInput.trim() !== ADMIN_PASSWORD) {
+                setExcelPwError('비밀번호가 일치하지 않습니다.');
+                return;
+              }
+              setExcelPwError('');
+              setExcelPwInput('');
+              setIsExcelPwModalOpen(false);
+              setIsExcelModalOpen(true);
+            }}
+            className="bg-white rounded-2xl w-[360px] max-w-full p-5 shadow-2xl border-2 border-slate-800 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
+                <Lock size={16} className="text-amber-600" /> 엑셀 양식·단가 설정 잠금
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelPwInput('');
+                  setExcelPwError('');
+                  setIsExcelPwModalOpen(false);
+                }}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-full"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs font-bold text-slate-600">
+              보안을 위해 진입 시마다 관리자 비밀번호 확인이 필요합니다.
+            </p>
+            <input
+              type="password"
+              autoFocus
+              value={excelPwInput}
+              onChange={(e) => {
+                setExcelPwInput(e.target.value);
+                if (excelPwError) setExcelPwError('');
+              }}
+              placeholder="관리자 비밀번호 입력"
+              className="w-full border-2 border-slate-300 rounded-xl px-3 py-2 text-sm font-black focus:outline-none focus:border-slate-800"
+            />
+            {excelPwError && <p className="text-xs font-black text-red-600">{excelPwError}</p>}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelPwInput('');
+                  setExcelPwError('');
+                  setIsExcelPwModalOpen(false);
+                }}
+                className="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-2 rounded-xl text-xs font-black"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="flex-1 bg-slate-900 hover:bg-slate-800 text-white py-2 rounded-xl text-xs font-black"
+              >
+                확인 및 열기
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
       <ExcelSyncModal
         isOpen={isExcelModalOpen}
         onClose={() => setIsExcelModalOpen(false)}
@@ -4153,7 +4225,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
             </div>
             
             <div className="p-3 bg-white border-b border-slate-200 flex flex-col sm:flex-row justify-between gap-3 shrink-0">
-                <div className="flex gap-1.5 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 items-center">
+                <div className="flex gap-1.5 w-full sm:w-auto flex-wrap items-center">
                     {['전체', '스피스헥커', '글라슈리트', '워터큐', ...Array.from(new Set(boardPosts.map(p => p.brand).filter(b => b && !['스피스헥커', '글라슈리트', '워터큐'].includes(b))))].map(b => {
                         const cnt = b === '전체'
                           ? boardPosts.length
@@ -4271,9 +4343,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                                 </div>
                                 <div className="flex flex-col items-end gap-2">
                                    <span className="text-xs text-slate-500 font-medium">{viewingPost.date}</span>
-{(isAdminMode || ((viewingPost as any).authorDeviceId && (viewingPost as any).authorDeviceId === localStorage.getItem('glasurit_device_id')) || (!(viewingPost as any).authorDeviceId && authForm?.name && authForm.name !== '현장작업자' && viewingPost.author === (authForm.location + ' ' + authForm.name))) && (
-  <button onClick={() => setIsEditingPost(true)} className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-[10px] font-black flex items-center gap-1 transition-colors shadow-sm border border-slate-200"><Edit3 size={12}/> 내용 수정</button>
-)}
+                                   <button onClick={() => setIsEditingPost(true)} className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-md text-[10px] font-black flex items-center gap-1 transition-colors shadow-sm border border-slate-200"><Edit3 size={12}/> 내용 수정</button>
                                 </div>
                             </div>
                             <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-lg text-sm font-bold text-slate-700 break-keep mt-3">{viewingPost.spec}</div>
@@ -4286,11 +4356,9 @@ const handleCreatePost = async (e: React.FormEvent) => {
                                 <div key={imgIdx} className="w-full bg-slate-100 rounded-xl overflow-hidden border border-slate-300 shadow-inner flex flex-col">
                                     <div className="flex justify-between items-center bg-slate-800 p-2">
                                         <span className="text-white text-xs font-bold pl-2">📷 첨부된 사진 {imgIdx + 1}</span>
-{(isAdminMode || ((viewingPost as any).authorDeviceId && (viewingPost as any).authorDeviceId === localStorage.getItem('glasurit_device_id')) || (!(viewingPost as any).authorDeviceId && authForm?.name && authForm.name !== '현장작업자' && viewingPost.author === (authForm.location + ' ' + authForm.name))) && (
-  <button onClick={() => handleDeletePostImage(viewingPost.id, imgIdx)} className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs font-bold transition-colors flex items-center gap-1">
-    <Trash2 size={12}/> 삭제 (휴지통)
-  </button>
-)}
+                                        <button onClick={() => handleDeletePostImage(viewingPost.id, imgIdx)} className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs font-bold transition-colors flex items-center gap-1">
+                                            <Trash2 size={12}/> 삭제 (휴지통)
+                                        </button>
                                     </div>
                                     <img src={imgUrl} alt={`시편 확대 사진 ${imgIdx + 1}`} className="w-full h-auto object-contain max-h-64 bg-black/5 cursor-pointer" onClick={() => setPreviewModalImage(imgUrl)} />
                                 </div>
@@ -4686,12 +4754,12 @@ const handleCreatePost = async (e: React.FormEvent) => {
 {/* 🚨 실시간 현장 톡방 채팅 UI 모달 🚨 */}
       {isChatOpen && (
         <div className="fixed inset-0 bg-slate-900/80 z-[4000] flex justify-end animate-in fade-in">
-<div className="bg-white w-full sm:w-[380px] max-w-[100vw] h-full shadow-2xl flex flex-col slide-in-from-right-full duration-300">
-            <div className="px-3 py-2.5 bg-blue-600 flex justify-between items-center gap-1.5 text-white shrink-0">
-              <h3 className="font-bold flex items-center gap-1 text-sm whitespace-nowrap shrink-0"><MessageSquare size={16}/> 톡방</h3>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <div className="px-2 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 flex items-center gap-1 text-[11px] font-bold truncate">
-                  <span className="truncate">📍 {isAdminMode ? (adminChatBranchFilter === 'ALL' ? '전체' : adminChatBranchFilter) : (authForm?.location?.trim() || '전체')}</span>
+          <div className="bg-white w-full sm:w-[400px] h-full shadow-2xl flex flex-col slide-in-from-right-full duration-300">
+            <div className="p-4 bg-blue-600 flex justify-between items-center text-white shrink-0">
+              <h3 className="font-bold flex items-center gap-2"><MessageSquare size={18}/> 현장 실시간 톡방</h3>
+              <div className="flex items-center gap-1.5">
+                <div className="px-4 py-2 border-b bg-indigo-50 border-indigo-200 text-indigo-800 flex items-center justify-between gap-2 text-xs font-bold shrink-0">
+              <span>📍 지점: {isAdminMode ? (adminChatBranchFilter === 'ALL' ? '전체 지점 (관리자)' : adminChatBranchFilter) : (authForm?.location?.trim() || '전체 지점')}</span>
               {isAdminMode && (
                 <select
                   value={adminChatBranchFilter}
@@ -4705,27 +4773,21 @@ const handleCreatePost = async (e: React.FormEvent) => {
                 </select>
               )}
             </div>
-            {selectedChatIds.length > 0 && (
+                {selectedChatIds.length > 0 && (
                   <button
                     type="button"
                     onClick={async () => {
                       const myDeviceId = localStorage.getItem('glasurit_device_id');
                       const selectedMsgs = chatMessages.filter((m: any) => selectedChatIds.includes(String(m.id)));
                       const hasOthersMsg = selectedMsgs.some((m: any) => {
-                        const isMyMsg = (m.senderDeviceId && m.senderDeviceId === myDeviceId) || (authForm?.name && m.sender?.includes(authForm.name));
+                        const isMyMsg = (m.senderDeviceId && m.senderDeviceId === myDeviceId) || (authForm?.name && m.sender === `${authForm?.location || ''} ${authForm?.name || ''}`.trim());
                         return !isMyMsg;
                       });
-
-                      if (hasOthersMsg) {
-                        const pw = prompt(`⛔ [관리자 권한 요청]\n다른 작업자의 글이 포함되어 있습니다.\n선택한 ${selectedChatIds.length}개 메시지를 영구 삭제하려면 관리자 코드를 입력하세요:`);
-                        if (!verifyAdminPw(pw || '')) {
-                          if (pw !== null) alert("🚫 관리자 코드가 일치하지 않습니다.");
-                          return;
-                        }
-                      } else {
-                        if (!window.confirm(`선택한 ${selectedChatIds.length}개의 내 메시지를 영구 삭제하시겠습니까?`)) return;
+                      if (hasOthersMsg && !isAdminMode) {
+                        alert("⛔ 본인 또는 총괄 관리자만 메시지를 삭제할 수 있습니다.");
+                        return;
                       }
-
+                      if (!window.confirm(`선택한 ${selectedChatIds.length}개 메시지를 영구 삭제하시겠습니까?`)) return;
                       try {
                         await Promise.all(selectedChatIds.map((id) => deleteDoc(doc(db, "chat_messages", String(id)))));
                         setChatMessages((prev: any[]) => prev.filter((item: any) => !selectedChatIds.includes(String(item.id))));
@@ -4742,36 +4804,14 @@ const handleCreatePost = async (e: React.FormEvent) => {
                 )}
                 <button
                   type="button"
-                  onClick={async () => {
-                    const pw = prompt("⛔ [관리자 전체 삭제]\n톡방의 모든 대화 내용을 영구 삭제하려면 관리자 코드를 입력하세요:");
-                    if (!verifyAdminPw(pw || '')) {
-                      if (pw !== null) alert("🚫 관리자 코드가 일치하지 않습니다.");
-                      return;
-                    }
-                    if (!window.confirm("정말 톡방의 모든 메시지를 영구 삭제하시겠습니까?")) return;
-                    try {
-                      const snap = await getDocs(collection(db, "chat_messages"));
-                      await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, "chat_messages", d.id))));
-                      setChatMessages([]);
-                      setSelectedChatIds([]);
-                    } catch (err) {
-                      console.error("전체 삭제 에러:", err);
-                      alert("전체 삭제 중 오류가 발생했습니다.");
-                    }
-                  }}
-                  className="bg-red-500 hover:bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-lg transition-colors"
-                >
-                  🗑️ 전체삭제
-                </button>
-                <button
-                  type="button"
                   onClick={() => {
                     setIsChatOpen(false);
                     setSelectedChatIds([]);
                   }}
-              className="bg-black/30 hover:bg-blue-700 text-white w-8 h-8 flex items-center justify-center rounded-full transition-colors shrink-0 mr-1"
+                  className="hover:bg-blue-700 p-1.5 rounded-full transition-colors shrink-0"
+                  title="톡방 닫기"
                 >
-                  <X size={16}/>
+                  <X size={18}/>
                 </button>
               </div>
             </div>
@@ -4812,6 +4852,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                       <span className="text-[9px] text-slate-400 font-medium">{timeString}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {(isAdminMode || (msg.senderDeviceId && msg.senderDeviceId === localStorage.getItem('glasurit_device_id')) || (authForm?.name && msg.sender === `${authForm?.location || ''} ${authForm?.name || ''}`.trim())) && (
                       <input
                         type="checkbox"
                         checked={isChecked}
@@ -4825,6 +4866,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                         className="w-4 h-4 accent-amber-500 cursor-pointer shrink-0"
                         title="선택 삭제용 체크박스"
                       />
+                      )}
                       <div className={`p-3 rounded-xl shadow-sm text-sm font-bold ${isChecked ? 'ring-2 ring-amber-400 ' : ''}${isMe ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white border border-slate-200 text-slate-800 rounded-tl-none'}`}>
                         {msg.text}
                       </div>
