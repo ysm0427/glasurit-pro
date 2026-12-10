@@ -32,6 +32,12 @@ if (typeof window !== 'undefined' && !document.querySelector('#tailwind-script')
 // 🔄 가장 최신 패치(V2.9)의 날짜와 버전을 상단 배지에 자동 연동
 const PATCH_HISTORY = [
   {
+    version: "2026.12.10 V3.6",
+    date: "2026.12.10",
+    title: "V3.6 관리자 표기 단일화 · 강제 업데이트/캐시 초기화 · 수정내역 모달 개편 & 현장 기능 3종 (3사 공통)",
+    details: "① 관리자(isAdmin) 접속 시 '지점 미입력·현장작업자' 제거 및 '관리자' 단일 표기 적용 ② 새 버전 감지 시 화면 중앙 잠금 모달('업데이트가 있습니다.') 팝업 및 [업데이트] 클릭 시 Service Worker 해제·Cache Storage 전수 삭제·localStorage 버전/해시 갱신·강제 새로고침(location.reload) 실행 ③ '현재 페이지 데이터 수정 내역 보기' 모달 백그라운드 스크롤 잠금, 상단 최대 5열 확정 카드 그리드 및 개별 삭제 버튼 복구, '최종 혼합 총량' 위치 이동, 하단 1줄 2분할 버튼('현재 배합으로 (복원)' / '현재 배합으로 구글 검색') 및 제한 문구 자동 삽입 ④ 안료별 고정 메모(localStorage 영구 저장), WT144 안료 편차 주의 안내 자동 표시, '기초·실전 조색 방법' 가이드 메뉴 신설"
+  },
+  {
     version: "2026.12.06 V3.5",
     date: "2026.12.06",
     title: "V3.5 통합 마스터 업데이트 (스텔스 관리자 · 시편 브랜드 배지 · 클리어 엑셀 v16 연동 · 모듈화)",
@@ -161,7 +167,7 @@ const PATCH_HISTORY = [
 
 // 🔄 배열의 첫 번째(최신) 항목을 읽어와 상단 배지에 자동 반영
 
-const LAST_PATCH_DATE = "2026.12.06 (V3.5 통합 마스터 업데이트)";
+const LAST_PATCH_DATE = "2026.12.10 (V3.6 현장·업데이트·관리자 통합 개선)";
 
 const GUIDE_IMAGES: Record<string, any[]> = {
   theory: [
@@ -1244,7 +1250,7 @@ const handleSendChatMessage = async (e: React.FormEvent) => {
     const senderLocation = (typeof authForm !== 'undefined' && authForm?.location) ? authForm.location : '지점';
 
 await addDoc(collection(db, "chat_messages"), {
-        sender: `${senderLocation} ${senderName}`,
+        sender: isAdminMode ? '관리자' : `${senderLocation} ${senderName}`,
         senderDeviceId: localStorage.getItem('glasurit_device_id') || '',
         role: senderRole,
         text: chatInput.trim(),
@@ -1270,7 +1276,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
     const colorCodeVal = '일반';
 
     await addDoc(collection(db, "community_posts"), {
-      author: `${authorLocation} ${authorName}`,
+      author: isAdminMode ? '관리자' : `${authorLocation} ${authorName}`,
       title: newPostTitle.trim(),
       content: newPostContent.trim(),
       colorCode: colorCodeVal,
@@ -1363,6 +1369,46 @@ const handleCreatePost = async (e: React.FormEvent) => {
       return true;
     }
   });
+
+  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
+
+  const handleForceUpdate = async () => {
+    if (isUpdatingApp) return;
+    setIsUpdatingApp(true);
+    try {
+      localStorage.setItem('josek_seen_patch_version', PATCH_HISTORY[0].version);
+      localStorage.setItem('josek_last_update_hash', `${PATCH_HISTORY[0].version}_${Date.now()}`);
+    } catch {}
+    setHasUnreadUpdate(false);
+
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((reg) => reg.unregister()));
+      }
+    } catch {}
+
+    try {
+      if ('caches' in window) {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map((name) => caches.delete(name)));
+      }
+    } catch {}
+
+    window.location.reload();
+  };
+
+  useEffect(() => {
+    if (!(isAuthorized && hasUnreadUpdate)) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isAuthorized, hasUnreadUpdate]);
   
   const [isBoardOpen, setIsBoardOpen] = useState(false); 
   const [isShareModalOpen, setIsShareModalOpen] = useState(false); 
@@ -2102,7 +2148,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               date: timeFormatted, 
               likes: 0, 
               views: 0, 
-              author: `${authorLocation} ${authorName}`, 
+              author: isAdminMode ? '관리자' : `${authorLocation} ${authorName}`, 
               authorName: authorName,
               authorLocation: authorLocation,
           branch: authorLocation,
@@ -2444,13 +2490,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
             </button>
             <button
               onClick={() => {
-                if (hasUnreadUpdate) {
-                  try { localStorage.setItem('josek_seen_patch_version', PATCH_HISTORY[0].version); } catch {}
-                  setHasUnreadUpdate(false);
-                  setIsProcessOpen(true);
-                } else {
-                  window.location.reload();
-                }
+                handleForceUpdate();
               }}
               className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors"
             >
@@ -2475,7 +2515,11 @@ const handleCreatePost = async (e: React.FormEvent) => {
     {/* 접속 유지 상태 표시바 */}
     <div className="bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 px-3 py-1.5 rounded-lg font-bold flex items-center gap-2 shadow-inner">
       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-      <span>[{authForm.location || '지점'}] {authForm.name || '사용자'}님 접속 유지</span>
+      {isAdminMode ? (
+        <span>관리자</span>
+      ) : (
+        <span>[{authForm.location || '지점'}] {authForm.name || '사용자'}님 접속 유지</span>
+      )}
       <span className="text-emerald-400 font-mono">⏱️ {formatTimer(sessionSeconds)}</span>
     </div>
   </div>
@@ -3950,10 +3994,18 @@ const handleCreatePost = async (e: React.FormEvent) => {
                   </span>
                 </div>
                 <div className="space-y-2.5">
-                  {PATCH_HISTORY.map((p, idx) => (
-                    <div key={idx} className="bg-slate-800/90 border border-slate-700 rounded-lg p-3">
-                      <div className="font-bold text-emerald-300 text-xs sm:text-[13px] mb-1">
-                        [{p.version}] {p.date} - {p.title}
+                  {[...PATCH_HISTORY].reverse().map((p, idx, arr) => (
+                    <div key={p.version} className="bg-slate-800/90 border border-slate-700 rounded-lg p-3">
+                      <div className="font-bold text-emerald-300 text-xs sm:text-[13px] mb-1 flex flex-wrap items-center gap-1.5">
+                        <span className="bg-emerald-950 text-emerald-300 border border-emerald-700/70 px-1.5 py-0.5 rounded text-[10px] font-black">
+                          {idx + 1}차
+                        </span>
+                        {idx === arr.length - 1 && (
+                          <span className="bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded text-[10px] font-black">
+                            최신
+                          </span>
+                        )}
+                        <span>[{p.version}] {p.date} - {p.title}</span>
                       </div>
                       <div className="text-slate-300 text-xs leading-relaxed whitespace-pre-wrap break-keep">
                         {p.details}
@@ -4403,6 +4455,38 @@ const handleCreatePost = async (e: React.FormEvent) => {
                     </div>
                 </div>
            </div>
+        </div>
+      )}
+
+
+      {isAuthorized && hasUnreadUpdate && (
+        <div className="fixed inset-0 bg-slate-950/90 z-[9999] flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="bg-[#1e293b] border-2 border-amber-400/80 rounded-2xl w-[420px] max-w-full shadow-2xl overflow-hidden text-center p-6 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="w-14 h-14 mx-auto rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-amber-300">
+              <RefreshCw size={28} className={isUpdatingApp ? 'animate-spin' : ''} />
+            </div>
+            <div className="space-y-1.5">
+              <span className="inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full border text-blue-300 bg-blue-950/80 border-blue-700/60">
+                {PATCH_HISTORY[0].version} ({PATCH_HISTORY[0].date})
+              </span>
+              <h3 className="text-xl font-black text-white">업데이트가 있습니다.</h3>
+              <p className="text-xs text-slate-300 leading-relaxed break-keep">
+                {PATCH_HISTORY[0].title}
+              </p>
+              <p className="text-[11px] text-amber-300/90 font-bold pt-1">
+                최신 버전 적용 및 캐시 초기화를 위해 아래 [업데이트] 버튼을 눌러주세요.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isUpdatingApp}
+              onClick={handleForceUpdate}
+              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-black py-3.5 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm"
+            >
+              <RefreshCw size={16} className={isUpdatingApp ? 'animate-spin' : ''} />
+              {isUpdatingApp ? '캐시 초기화 및 업데이트 중...' : '업데이트'}
+            </button>
+          </div>
         </div>
       )}
 
