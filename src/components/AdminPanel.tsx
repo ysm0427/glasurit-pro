@@ -197,7 +197,7 @@ export default function AdminPanel({
                 <tbody>
                   {filteredUsers.map((u, idx) => (
                     <tr key={u.id || idx} className="border-b border-slate-100 hover:bg-slate-50">
-                      <td className="p-2 font-black">{u.isActive ? '🟢 실접속중' : '⚪ 대기'}</td>
+                      <td className="p-2 font-black">{u.isActive ? '🟢 접속중' : '⚪ 대기'}</td>
                       <td className="p-2 font-bold">{u.branch}</td>
                       <td className="p-2 font-black text-slate-900">{u.name}</td>
                       <td className="p-2 text-slate-600">{u.mainPaint}</td>
