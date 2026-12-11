@@ -32,6 +32,12 @@ if (typeof window !== 'undefined' && !document.querySelector('#tailwind-script')
 // 🔄 가장 최신 패치(V2.9)의 날짜와 버전을 상단 배지에 자동 연동
 const PATCH_HISTORY = [
   {
+    version: "2026.12.11 V7.0",
+    date: "2026.12.11",
+    title: "V7.0 실시간 접속 인원(Spark 무료 한도) · KST 자정 자동 로그아웃 · [로그아웃] 배치 · WT144 카드 하단 경고 (3사 공통)",
+    details: "① '접속 인원' 명칭 통일, 인증된 관리자 단독 '관리자' 표기 및 접속 인원 집계 제외 ② Last Patch 우측 끝 타이머 왼쪽 [로그아웃] 버튼 배치(작업 데이터 100% 보존) ③ Spark 무료 한도 준수 60초 하트비트(lastSeen) + 150초 만료 판정 + visibilitychange/focus 복귀 재조회 ④ 매일 자정(00:00 KST, Asia/Seoul) 자동 로그아웃 및 기존 정보 유지 원클릭 [입장] 재접속 ⑤ hitec-app WT144 상단 공통 경고 제거 및 144 안료 카드 하단 로트 번호·편차 경고 이동 ⑥ package.json xlsx(^0.18.5) 정합성 복구"
+  },
+  {
     version: "2026.12.10 V3.6",
     date: "2026.12.10",
     title: "V3.6 관리자 표기 단일화 · 강제 업데이트/캐시 초기화 · 수정내역 모달 개편 & 현장 기능 3종 (3사 공통)",
@@ -167,7 +173,7 @@ const PATCH_HISTORY = [
 
 // 🔄 배열의 첫 번째(최신) 항목을 읽어와 상단 배지에 자동 반영
 
-const LAST_PATCH_DATE = "2026.12.10 (V3.6 현장·업데이트·관리자 통합 개선)";
+const LAST_PATCH_DATE = "2026.12.11 (V7.0 통합 패치)";
 
 const GUIDE_IMAGES: Record<string, any[]> = {
   theory: [
@@ -464,6 +470,15 @@ const verifyAdminPw = (input: string): boolean => {
   return h1 === 1800365375 && h2 === 807219996;
 };
 
+const getKstDateString = (dateObj: Date = new Date()): string => {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(dateObj);
+};
+
 const ADMIN_PASSWORD = "73046640";
 const PAINT_BRAND_OPTIONS = ['워터큐', 'PPG', '스피스헥커', '글라슈리트', '엑솔타(크로막스)', '직접 입력'];
 
@@ -538,7 +553,7 @@ export default function App() {
           const parsed = JSON.parse(authData);
           const profile = JSON.parse(savedProfile);
           const ONE_DAY = 24 * 60 * 60 * 1000;
-          if (Date.now() - parsed.timestamp < ONE_DAY && profile.name?.trim()) {
+          if (Date.now() - parsed.timestamp < ONE_DAY && profile.name?.trim() && (!parsed.sessionDate || parsed.sessionDate === getKstDateString())) {
             return true;
           }
         } catch (e) {}
@@ -572,7 +587,7 @@ export default function App() {
           };
           localStorage.setItem('glasurit_device_id', uid);
           localStorage.setItem('glasurit_saved_auth_profile', JSON.stringify(profile));
-          localStorage.setItem('glasurit_auth_data', JSON.stringify({ timestamp: Date.now() }));
+          localStorage.setItem('glasurit_auth_data', JSON.stringify({ timestamp: Date.now(), sessionDate: getKstDateString() }));
           setAuthForm(profile);
           setIsAuthorized(true);
         }
@@ -603,6 +618,43 @@ export default function App() {
       return `${hrs}시간 ${mins}분 ${secs}초`;
     }
     return `${String(mins).padStart(2, '0')}분 ${String(secs).padStart(2, '0')}초`;
+  };
+
+  const handleManualLogout = async () => {
+    try {
+      const deviceId = localStorage.getItem('glasurit_device_id');
+      if (deviceId && !isAdminMode) {
+        await setDoc(doc(db, "active_users", deviceId), {
+          isActive: false,
+          lastSeen: 0,
+          loggedOutAt: Date.now(),
+        }, { merge: true }).catch(() => {});
+      }
+    } catch {}
+    localStorage.removeItem('glasurit_auth_data');
+    localStorage.removeItem('glasurit_is_admin');
+    setIsAdminMode(false);
+    setShowApprovalSuccess(false);
+    setIsAuthorized(false);
+  };
+
+  const handleMidnightAutoLogout = async () => {
+    try {
+      const deviceId = localStorage.getItem('glasurit_device_id');
+      if (deviceId && !isAdminMode) {
+        await setDoc(doc(db, "active_users", deviceId), {
+          isActive: false,
+          lastSeen: 0,
+          expiredAt: Date.now(),
+        }, { merge: true }).catch(() => {});
+      }
+    } catch {}
+    localStorage.removeItem('glasurit_auth_data');
+    localStorage.removeItem('glasurit_is_admin');
+    setIsAdminMode(false);
+    setShowApprovalSuccess(false);
+    setIsAuthorized(false);
+    alert("자정(00:00 KST)이 지나 자동 로그아웃되었습니다.\n기존 배합 내역·메모·입력 정보는 보존되었으며, [입장] 버튼을 누르면 즉시 재입장됩니다.");
   };
   const resolvedMainPaint = (authForm.mainPaint === '직접 입력' ? (authForm.customMainPaint || '') : (authForm.mainPaint || '')).trim();
   const [vehicleEntries, setVehicleEntries] = useState<any[]>([]);
@@ -778,7 +830,7 @@ export default function App() {
     };
     localStorage.setItem('glasurit_is_admin', 'true');
     localStorage.setItem('glasurit_saved_auth_profile', JSON.stringify(adminProfile));
-    localStorage.setItem('glasurit_auth_data', JSON.stringify({ timestamp: Date.now() }));
+    localStorage.setItem('glasurit_auth_data', JSON.stringify({ timestamp: Date.now(), sessionDate: getKstDateString() }));
     setIsAdminMode(true);
     setAuthForm(adminProfile);
     setIsAdminPwModalOpen(false);
@@ -861,21 +913,20 @@ export default function App() {
         ip: publicIp || '',
         isAdmin: false,
         isActive: true,
+        sessionDate: getKstDateString(),
+        lastSeen: Date.now(),
         lastActiveAt: Date.now(),
         lastLoginAt: Date.now(),
         forceLogout: false,
         connectedAt: Date.now()
       });
+      localStorage.setItem('glasurit_auth_data', JSON.stringify({ timestamp: Date.now(), sessionDate: getKstDateString() }));
     } catch (err) {
       console.error("전송 오류:", err);
     }
-    await new Promise(r => setTimeout(r, 1000));
-    setApprovalMessage("관리자가 입력된 소속 및 직책 정보를 확인하고 있습니다...");
-    await new Promise(r => setTimeout(r, 2000));
-    setApprovalMessage("보안 접근 권한 부여 및 시스템 개방 중...");
-    await new Promise(r => setTimeout(r, 800));
     setIsApproving(false);
-    setShowApprovalSuccess(true); 
+    setShowApprovalSuccess(false);
+    setIsAuthorized(true); 
   };
 // 💬 실시간 채팅 메시지 동기화 및 안 읽은 뱃지(내 마지막 확인 시간 기준) 정확 계산
   useEffect(() => {
@@ -1031,13 +1082,28 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
     let isCurrentlyActive = true;
     const IDLE_LIMIT_MS = 150000; // 2분 30초 무조작 시 모바일/패드 활성 제외
 
+    const checkKstMidnight = () => {
+      try {
+        const authRaw = localStorage.getItem('glasurit_auth_data');
+        if (authRaw) {
+          const parsed = JSON.parse(authRaw);
+          if (parsed?.sessionDate && parsed.sessionDate !== getKstDateString()) {
+            handleMidnightAutoLogout();
+            return true;
+          }
+        }
+      } catch {}
+      return false;
+    };
+
     const markActiveStatus = async (active: boolean) => {
       if (!myDocRef || isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true') return;
       isCurrentlyActive = active;
       try {
         await setDoc(myDocRef, {
           isActive: active,
-          ...(active ? { lastActiveAt: Date.now() } : { lastInactiveAt: Date.now() })
+          sessionDate: getKstDateString(),
+          ...(active ? { lastSeen: Date.now(), lastActiveAt: Date.now() } : { lastInactiveAt: Date.now() })
         }, { merge: true });
       } catch (e) {}
     };
@@ -1054,7 +1120,70 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       }, IDLE_LIMIT_MS);
     };
 
+    const fetchActiveUsers = async () => {
+      try {
+        const snapshot = await getDocs(collection(db, "active_users"));
+        const todayKst = getKstDateString();
+        const nowMs = Date.now();
+        const allDocs = snapshot.docs.filter((docItem) => docItem.data()?.forceLogout !== true).map((docItem) => {
+          const d = docItem.data();
+          const dev = d.device || 'PC';
+          const lastSeenMs = Number(d.lastSeen || d.lastActiveAt || d.connectedAt || 0);
+          const sameKstDay = !d.sessionDate || d.sessionDate === todayKst;
+          const notExpired = (nowMs - lastSeenMs) <= 150000;
+          const activeNow = d.isActive !== false && sameKstDay && notExpired;
+          return {
+            id: docItem.id,
+            brand: d.brand || d.company || '미입력',
+            branch: d.branch || d.location || '미입력',
+            name: d.name || '이름없음',
+            age: d.age || '미입력',
+            role: d.role || '사원',
+            mainPaint: d.mainPaint || 'glasurit-pro',
+            photo: d.photo || '',
+            date: d.date || '기록없음',
+            lastLoginKor: d.lastLoginKor || d.date || '기록없음',
+            lastLoginAt: Number(d.lastLoginAt || d.connectedAt || 0),
+            loginCount: Number(d.loginCount || 1),
+            device: dev,
+            isAdmin: Boolean(d.isAdmin || d.role === '관리자'),
+            isActive: activeNow,
+            connectedAt: Number(d.connectedAt || 0)
+          };
+        });
+
+        setAllRawUsers(allDocs.sort((a, b) => b.lastLoginAt - a.lastLoginAt));
+
+        const myBranch = (authForm?.location || '').trim();
+        const adminFlagNow = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true';
+        const visibleUsers = allDocs.filter(u => {
+          if (u.isAdmin || u.role === '관리자') return false;
+          if (!u.isActive) return false;
+          if (!adminFlagNow && myBranch && u.branch !== myBranch) return false;
+          return true;
+        });
+
+        const userMap = new Map();
+        visibleUsers.forEach(u => {
+          const key = `${u.branch}_${u.name}`;
+          const prev = userMap.get(key);
+          if (!prev) {
+            userMap.set(key, u);
+          } else {
+            const mergedCount = Math.max(prev.loginCount || 1, u.loginCount || 1);
+            const mergedActive = prev.isActive || u.isActive;
+            const newer = (u.lastLoginAt || u.connectedAt) >= (prev.lastLoginAt || prev.connectedAt) ? u : prev;
+            userMap.set(key, { ...newer, loginCount: mergedCount, isActive: mergedActive });
+          }
+        });
+        const liveUsers = Array.from(userMap.values());
+        liveUsers.sort((a, b) => (Number(b.isActive) - Number(a.isActive)) || ((b.lastLoginAt || b.connectedAt) - (a.lastLoginAt || a.connectedAt)));
+        setAuthorizedUsers(liveUsers);
+      } catch (e) {}
+    };
+
     const registerAndListen = async () => {
+      if (checkKstMidnight()) return;
       const deviceType = detectDeviceCategory();
       const nowKor = new Date().toLocaleString('ko-KR');
 
@@ -1071,7 +1200,7 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       }
 
       const nowMs = Date.now();
-      const lastCountAt = Number(localStorage.getItem('glasurit_last_login_count_at') || 0);
+      const lastCountAt = Number(localStorage.getItem('glasurit_last_login_count_at') || '0');
       const prevCount = Number(existingSnap?.data()?.loginCount || 0);
       let nextLoginCount = prevCount || 1;
       let updateLastLogin = false;
@@ -1082,10 +1211,12 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       }
 
       const adminFlag = isAdminMode || localStorage.getItem('glasurit_is_admin') === 'true' || currentProfile.role === '관리자';
-      if (adminFlag) { return; }
-      const paintVal = (currentProfile.mainPaint === '직접 입력' ? currentProfile.customMainPaint : currentProfile.mainPaint) || '글라슈리트';
-      const publicIp = await fetchPublicIp();
+      if (adminFlag) {
+        await fetchActiveUsers();
+        return;
+      }
 
+      const paintVal = (currentProfile.mainPaint === '직접 입력' ? currentProfile.customMainPaint : currentProfile.mainPaint) || 'glasurit-pro';
       await setDoc(myDocRef, {
         company: currentProfile.company?.trim() || '미입력',
         location: currentProfile.location?.trim() || '미입력',
@@ -1098,9 +1229,10 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
         photo: currentProfile.photo || '',
         date: existingSnap?.data()?.date || nowKor,
         device: deviceType,
-        ...(publicIp ? { ip: publicIp } : {}),
-        isAdmin: adminFlag,
-        isActive: document.visibilityState !== 'hidden' || deviceType === 'PC',
+        isAdmin: false,
+        isActive: document.visibilityState !== 'hidden',
+        sessionDate: getKstDateString(),
+        lastSeen: nowMs,
         lastActiveAt: nowMs,
         loginCount: nextLoginCount,
         ...(updateLastLogin || !existingSnap?.data()?.lastLoginKor ? { lastLoginAt: nowMs, lastLoginKor: nowKor } : {}),
@@ -1109,95 +1241,69 @@ unsubscribeKick = onSnapshot(myDocRef, (docSnapshot: any) => {
       }, { merge: true });
       isRegistered = true;
       resetIdleTimer();
+      await fetchActiveUsers();
     };
 
     registerAndListen();
 
-    const handleBeforeUnload = () => {};
+    const heartbeatTimer = setInterval(async () => {
+      if (checkKstMidnight()) return;
+      if (document.visibilityState === 'visible') {
+        await markActiveStatus(true);
+        await fetchActiveUsers();
+      }
+    }, 60000);
+
+    const midnightCheckTimer = setInterval(() => {
+      checkKstMidnight();
+    }, 30000);
+
+    const handleBeforeUnload = () => {
+      markActiveStatus(false);
+    };
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         markActiveStatus(false);
       } else if (document.visibilityState === 'visible') {
+        if (checkKstMidnight()) return;
         markActiveStatus(true);
+        fetchActiveUsers();
         resetIdleTimer();
       }
+    };
+    const handleWindowFocus = () => {
+      if (checkKstMidnight()) return;
+      markActiveStatus(true);
+      fetchActiveUsers();
     };
     const handlePageHide = () => {
       markActiveStatus(false);
     };
     const handlePageShow = () => {
+      if (checkKstMidnight()) return;
       markActiveStatus(true);
+      fetchActiveUsers();
       resetIdleTimer();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleWindowFocus);
     window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('pageshow', handlePageShow);
     const activityEvents = ['touchstart', 'click', 'keydown', 'scroll'];
     activityEvents.forEach(ev => window.addEventListener(ev, resetIdleTimer, { passive: true }));
 
-    const unsubscribe = onSnapshot(collection(db, "active_users"), (snapshot) => {
-      const allDocs = snapshot.docs.filter((docItem) => docItem.data()?.forceLogout !== true).map((docItem) => {
-        const d = docItem.data();
-        const dev = d.device || 'PC';
-        const isMobOrPad = dev === '모바일' || dev === '패드' || dev === 'Mobile';
-        const activeNow = d.isActive !== false && (!isMobOrPad || (Date.now() - Number(d.lastActiveAt || d.connectedAt || 0) < 180000));
-        return {
-          id: docItem.id,
-          brand: d.brand || d.company || '미입력',
-          branch: d.branch || d.location || '미입력',
-          name: d.name || '이름없음',
-          age: d.age || '미입력',
-          role: d.role || '사원',
-          mainPaint: d.mainPaint || '글라슈리트',
-          photo: d.photo || '',
-          date: d.date || '기록없음',
-          lastLoginKor: d.lastLoginKor || d.date || '기록없음',
-          lastLoginAt: Number(d.lastLoginAt || d.connectedAt || 0),
-          loginCount: Number(d.loginCount || 1),
-          device: dev,
-          isAdmin: Boolean(d.isAdmin || d.role === '관리자'),
-          isActive: activeNow,
-          connectedAt: Number(d.connectedAt || 0)
-        };
-      });
-
-      
-
-      const myBranch = (authForm?.location || '').trim();
-      const visibleUsers = allDocs.filter(u => {
-        if (!u.isActive) return false;
-        if (myBranch && u.branch !== myBranch) return false;
-        return true;
-      });
-
-      const userMap = new Map();
-      visibleUsers.forEach(u => {
-        const key = `${u.branch}_${u.name}`;
-        const prev = userMap.get(key);
-        if (!prev) {
-          userMap.set(key, u);
-        } else {
-          const mergedCount = Math.max(prev.loginCount || 1, u.loginCount || 1);
-          const mergedActive = prev.isActive || u.isActive;
-          const newer = (u.lastLoginAt || u.connectedAt) >= (prev.lastLoginAt || prev.connectedAt) ? u : prev;
-          userMap.set(key, { ...newer, loginCount: mergedCount, isActive: mergedActive });
-        }
-      });
-      const liveUsers = Array.from(userMap.values());
-      liveUsers.sort((a, b) => (Number(b.isActive) - Number(a.isActive)) || ((b.lastLoginAt || b.connectedAt) - (a.lastLoginAt || a.connectedAt)));
-      setAuthorizedUsers(liveUsers);
-    });
-
     return () => {
       if (idleTimer) clearTimeout(idleTimer);
+      clearInterval(heartbeatTimer);
+      clearInterval(midnightCheckTimer);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleWindowFocus);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
       activityEvents.forEach(ev => window.removeEventListener(ev, resetIdleTimer));
-      unsubscribe();
     };
   }, [isAuthorized, isAdminMode, authForm.role, authForm.name, authForm.location]);
 // 📋 현장 공유 게시판 실시간 동기화 (타입 에러 방어 코드 적용)
@@ -1354,7 +1460,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
     } catch {}
   }, [pinnedTonerMemos]);
 
-  const isWT144 = (code?: string) => !!code && code.replace(/\s+/g, '').toUpperCase() === 'WT144';
+  const isWT144 = (code?: string) => !!code && ['WT144', '144'].includes(code.replace(/\s+/g, '').toUpperCase());
 
   const openTonerMemoModal = (id: string, code: string, isPearl: boolean, textValue: string, history: string[]) => {
     const normalizedCode = (code || '').trim();
@@ -2393,7 +2499,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                       )}
                       {!isApproving && !showApprovalSuccess && (
                           <button type="submit" disabled={!isAuthFormValid} className={`w-full py-3.5 rounded-xl font-black text-sm shadow-lg transition-all ${isAuthFormValid ? 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}>
-                              시스템 검증 중...
+                              {isApproving ? '입장 중...' : (isAuthFormValid ? '입장' : '필수 정보를 모두 입력해주세요')}
                           </button>
                       )}
                   </form>
@@ -2474,7 +2580,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
               </button>
             )}
             <button onClick={() => setIsUsersModalOpen(true)} className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-700 shadow transition-colors">
-              👥 작업자 <span className="bg-indigo-500 px-1.5 py-0.5 rounded-full text-[10px]">{authorizedUsers.length}</span>
+              👥 접속 인원 <span className="bg-indigo-500 px-1.5 py-0.5 rounded-full text-[10px]">{authorizedUsers.length}</span>
             </button>
             <button onClick={() => setIsCloudModalOpen(true)} className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow transition-colors">
               ⚡ 기기연동
@@ -2512,15 +2618,24 @@ const handleCreatePost = async (e: React.FormEvent) => {
             </span>
           </div>
 
-    {/* 접속 유지 상태 표시바 */}
-    <div className="bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 px-3 py-1.5 rounded-lg font-bold flex items-center gap-2 shadow-inner">
-      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-      {isAdminMode ? (
-        <span>관리자</span>
-      ) : (
-        <span>[{authForm.location || '지점'}] {authForm.name || '사용자'}님 접속 유지</span>
-      )}
-      <span className="text-emerald-400 font-mono">⏱️ {formatTimer(sessionSeconds)}</span>
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={handleManualLogout}
+        className="bg-slate-800 hover:bg-red-700 text-slate-200 hover:text-white border border-slate-700 px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow transition-colors"
+      >
+        <LogOut size={12} /> 로그아웃
+      </button>
+      {/* 접속 유지 상태 표시바 */}
+      <div className="bg-emerald-950/80 border border-emerald-800/60 text-emerald-300 px-3 py-1.5 rounded-lg font-bold flex items-center gap-2 shadow-inner">
+        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        {isAdminMode ? (
+          <span>관리자</span>
+        ) : (
+          <span>[{authForm.location || '지점'}] {authForm.name || '사용자'}님 접속 유지</span>
+        )}
+        <span className="text-emerald-400 font-mono">⏱️ {formatTimer(sessionSeconds)}</span>
+      </div>
     </div>
   </div>
 </header>
@@ -2584,15 +2699,6 @@ const handleCreatePost = async (e: React.FormEvent) => {
 
             <div className="space-y-2">
               <div className="text-xs font-black text-slate-400 flex justify-between border-b pb-1"><span>▼ 베이스 원색 리스트 (Ground Coat)</span></div>
-              {(activeCodes.some(isWT144) || isWT144(selectedTonerForView || undefined)) && (
-                <div className="bg-amber-50 border-2 border-amber-400 rounded-xl p-3 flex items-start gap-2.5 shadow-sm animate-in fade-in">
-                  <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
-                  <div className="text-xs text-amber-900 leading-relaxed">
-                    <span className="font-black text-amber-800 block">⚠️ WT144 안료 편차 주의 안내</span>
-                    WT144 안료는 현장에서 색상 및 투입량 편차가 발생하기 쉬우므로, 소량씩 분할 투입하고 시편 확인 후 보정하세요.
-                  </div>
-                </div>
-              )}
               {toners.map((toner) => {
                 const resolvedTonerCode = TONER_DB[toner.code] ? toner.code : resolveCode(toner.code); const info = TONER_DB[resolvedTonerCode] || { role: '', type: 'solid', face: '#e2e8f0', flop: '#e2e8f0', desc: '' };
                 const isEffect = info.type !== 'solid' && info.type !== 'binder' && info.type !== 'candy';
@@ -2662,7 +2768,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
                           {isWT144(memoKey) && (
                             <div className="mt-1 bg-amber-100 border border-amber-400 text-amber-900 rounded-lg px-2.5 py-1 text-[11px] font-black flex items-center gap-1.5">
                               <AlertTriangle size={13} className="text-amber-600 shrink-0" />
-                              <span>WT144 편차 주의: 색상·투입량 편차 발생 주의 (소량 분할 투입)</span>
+                              <span>WT 144 편차 및 로트 번호 확인: 적청·녹청 차이가 발생할 수 있으니 주의하세요. (소량 분할 투입 및 시편 확인)</span>
                             </div>
                           )}
                           {pinned && (
@@ -3063,7 +3169,7 @@ const handleCreatePost = async (e: React.FormEvent) => {
         <div className="fixed inset-0 bg-slate-900/80 z-[3000] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-2xl w-[500px] max-w-full shadow-2xl flex flex-col overflow-hidden border border-slate-200 max-h-[80vh]">
             <div className="p-4 bg-indigo-600 flex justify-between items-center text-white shrink-0">
-              <h3 className="font-bold flex items-center gap-2"><Users size={18} /> 접속 승인된 작업자 현황</h3>
+              <h3 className="font-bold flex items-center gap-2"><Users size={18} /> 접속 인원 현황</h3>
               <div className="flex items-center gap-1.5">
                 <button 
                       onClick={async () => {
