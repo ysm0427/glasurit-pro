@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { BookOpen, Layers, Palette, Sparkles, Sun, Target, X, AlertTriangle, CheckCircle } from 'lucide-react';
 
 interface ToningGuideModalProps {
@@ -14,17 +14,7 @@ export const ToningGuideModal: React.FC<ToningGuideModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'basics' | 'flop' | 'field'>('basics');
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const prevBody = document.body.style.overflow;
-    const prevHtml = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevBody;
-      document.documentElement.style.overflow = prevHtml;
-    };
-  }, [isOpen]);
+
 
   if (!isOpen) return null;
 
@@ -105,7 +95,7 @@ export const ToningGuideModal: React.FC<ToningGuideModalProps> = ({
         </div>
 
         {/* 본문 */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 custom-scrollbar text-slate-200">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 custom-scrollbar overscroll-contain text-slate-200">
           {activeTab === 'basics' && (
             <div className="space-y-4">
               <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-4">
